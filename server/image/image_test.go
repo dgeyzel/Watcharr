@@ -1,6 +1,12 @@
 package image
 
 import (
+	"bytes"
+	stdimage "image"
+	"image/color"
+	"image/png"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path"
 	"path/filepath"
@@ -15,9 +21,16 @@ func TestDownloadAndInsertFromUrl(t *testing.T) {
 	testutil.SetupLogging()
 	db := testutil.SetupDB(t)
 
+	// Serve a generated PNG locally, so the test doesn't depend on an
+	// outside site being up.
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "image/png")
+		_, _ = w.Write(testPNG(t))
+	}))
+	defer srv.Close()
+
 	i, err := NewSaver(db, "test", ValidateOptions{}).
-		DownloadAndInsertFromUrl(
-			"https://github.com/sbondCo/Watcharr/raw/dev/screenshot/homepage.png")
+		DownloadAndInsertFromUrl(srv.URL + "/homepage.png")
 	if err != nil {
 		t.Fatalf("DownloadAndInsert call failed: %v", err)
 	}
@@ -56,4 +69,20 @@ func TestDownloadAndInsertFromUrl(t *testing.T) {
 	if c != 1 {
 		t.Fatalf("count of images in db doesn't look right: %v", c)
 	}
+}
+
+// testPNG returns a small gradient PNG.
+func testPNG(t *testing.T) []byte {
+	t.Helper()
+	img := stdimage.NewRGBA(stdimage.Rect(0, 0, 64, 48))
+	for x := 0; x < 64; x++ {
+		for y := 0; y < 48; y++ {
+			img.Set(x, y, color.RGBA{R: uint8(x * 4), G: uint8(y * 5), B: 128, A: 255})
+		}
+	}
+	var buf bytes.Buffer
+	if err := png.Encode(&buf, img); err != nil {
+		t.Fatalf("encoding test png failed: %v", err)
+	}
+	return buf.Bytes()
 }
