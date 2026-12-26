@@ -150,7 +150,7 @@ func (s *Server) SignToken(user entity.User) string {
 		RegisteredClaims: jwt.RegisteredClaims{
 			ExpiresAt: jwt.NewNumericDate(time.Now().Add(time.Hour)),
 			IssuedAt:  jwt.NewNumericDate(time.Now()),
-			Issuer:   "watcharr",
+			Issuer:    "watcharr",
 		},
 	}).SignedString([]byte(s.Cfg.JWT_SECRET))
 	if err != nil {

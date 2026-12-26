@@ -155,7 +155,7 @@ func (s *Service) signJWT(user *entity.User) (token string, err error) {
 		RegisteredClaims: jwt.RegisteredClaims{
 			ExpiresAt: jwt.NewNumericDate(now.Add(TokenLifetime)),
 			IssuedAt:  jwt.NewNumericDate(now),
-			Issuer:   "watcharr",
+			Issuer:    "watcharr",
 		},
 	})
 
