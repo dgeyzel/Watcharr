@@ -60,3 +60,30 @@ func TestRemovedKeysCannotBeUpdated(t *testing.T) {
 		}
 	}
 }
+
+// A hand-edited config with a JSON mistake must say which file and which
+// line, not just "invalid character".
+func TestBrokenConfigNamesFileAndLine(t *testing.T) {
+	old := DataPath
+	DataPath = t.TempDir()
+	t.Cleanup(func() { DataPath = old })
+
+	broken := `{
+	"JWT_SECRET": "keep-me",
+	"DEFAULT_COUNTRY": "US"
+	"SIGNUP_ENABLED": true
+}`
+	if err := os.WriteFile(filepath.Join(DataPath, "watcharr.json"), []byte(broken), 0600); err != nil {
+		t.Fatal(err)
+	}
+	_, err := Get()
+	if err == nil {
+		t.Fatal("broken config loaded without error")
+	}
+	msg := err.Error()
+	for _, want := range []string{"watcharr.json", "not valid JSON", "line 4", "comma"} {
+		if !strings.Contains(msg, want) {
+			t.Fatalf("error %q does not mention %q", msg, want)
+		}
+	}
+}

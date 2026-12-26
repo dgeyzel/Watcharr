@@ -100,7 +100,7 @@ func main() {
 
 	cfg, err := config.Get()
 	if err != nil {
-		log.Fatal("Failed to get server config!", err)
+		log.Fatal("Failed to load server config: ", err)
 	}
 
 	logging.SetLevel(cfg.DEBUG)

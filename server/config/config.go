@@ -3,10 +3,12 @@ package config
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"log"
 	"log/slog"
 	"os"
 	"path"
+	"strings"
 
 	"github.com/sbondCo/Watcharr/logging"
 	"github.com/sbondCo/Watcharr/util"
@@ -162,7 +164,8 @@ func (c *ServerConfig) Write() error {
 // Read config file
 // Calls generateConfig if file doesn't exist
 func read() (*ServerConfig, error) {
-	cfgFile, err := os.Open(path.Join(DataPath, "watcharr.json"))
+	cfgPath := path.Join(DataPath, "watcharr.json")
+	b, err := os.ReadFile(cfgPath)
 	if err != nil {
 		if os.IsNotExist(err) {
 			slog.Info("Config file doesn't exist... generating.")
@@ -172,18 +175,31 @@ func read() (*ServerConfig, error) {
 		}
 		return nil, err
 	}
-	defer cfgFile.Close()
 
 	c := new(ServerConfig)
 	// Unknown (e.g. removed) keys are ignored.
-	dec := json.NewDecoder(cfgFile)
-	if err = dec.Decode(c); err != nil {
-		return nil, err
+	if err = json.Unmarshal(b, c); err != nil {
+		return nil, configError(cfgPath, b, err)
 	}
 
 	initFromConfig(c)
 
 	return c, nil
+}
+
+// configError explains a config file that can't be parsed: which file, and
+// for a JSON syntax mistake the line it is on, so it can be fixed by hand.
+func configError(cfgPath string, b []byte, err error) error {
+	var syn *json.SyntaxError
+	if errors.As(err, &syn) {
+		line := 1 + strings.Count(string(b[:min(int(syn.Offset), len(b))]), "\n")
+		return fmt.Errorf("%s is not valid JSON (line %d: %v). Check for a missing or extra comma", cfgPath, line, err)
+	}
+	var typ *json.UnmarshalTypeError
+	if errors.As(err, &typ) {
+		return fmt.Errorf("%s: %q has the wrong type of value (%v)", cfgPath, typ.Field, err)
+	}
+	return fmt.Errorf("%s could not be read: %w", cfgPath, err)
 }
 
 // Ensure required config is provided
