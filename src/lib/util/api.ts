@@ -289,8 +289,16 @@ export function changeUserPassword(
 ) {
 	const nid = notify({ type: "loading", text: "Changing Password" });
 	req
-		.post("/auth/change_password", { oldPassword, newPassword })
-		.then(() => {
+		.post<{ token?: string }>("/auth/change_password", {
+			oldPassword,
+			newPassword,
+		})
+		.then((resp) => {
+			// Changing the password signs out every other browser, the
+			// server sends this one a new token so it stays signed in.
+			if (resp?.token) {
+				localStorage.setItem("token", resp.token);
+			}
 			notify({ id: nid, type: "success", text: "Password Changed" });
 			if (typeof done !== "undefined") done();
 		})

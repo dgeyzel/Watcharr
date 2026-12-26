@@ -74,7 +74,7 @@ func (r *Router) UpdateUserPassword(c *gin.Context) {
 	var pwds UserPasswordUpdateRequest
 	err := c.ShouldBindJSON(&pwds)
 	if err == nil {
-		err := r.service.UserChangePassword(pwds, userId)
+		resp, err := r.service.UserChangePassword(pwds, userId)
 		if err != nil {
 			status := http.StatusForbidden
 			if errors.Is(err, ErrPasswordTooShort) {
@@ -83,7 +83,7 @@ func (r *Router) UpdateUserPassword(c *gin.Context) {
 			c.JSON(status, router.ErrorResponse{Error: err.Error()})
 			return
 		}
-		c.Status(http.StatusOK)
+		c.JSON(http.StatusOK, resp)
 		return
 	}
 	c.AbortWithStatusJSON(http.StatusBadRequest, router.ErrorResponse{Error: err.Error()})

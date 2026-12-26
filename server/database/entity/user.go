@@ -27,6 +27,9 @@ type User struct {
 	Tags []Tag `json:"-"`
 	// Users permissions
 	Permissions int `gorm:"default:1" json:"-"`
+	// Bumped on every password change or reset. Tokens carrying an older
+	// version are rejected, which signs out every other browser.
+	TokenVersion int `gorm:"not null;default:0" json:"-"`
 	// All user settings cols, in another struct for reusability
 	UserSettings
 }

@@ -36,7 +36,7 @@ func TestResetPasswordCommand(t *testing.T) {
 
 	// Windows line endings from a piped file are trimmed.
 	code, out := run("the-new-admin-password\r\n")
-	if code != 0 || !strings.Contains(out, "was reset") || !strings.Contains(out, "JWT_SECRET") {
+	if code != 0 || !strings.Contains(out, "was reset") || !strings.Contains(out, "signed out") {
 		t.Fatalf("reset: %d %q", code, out)
 	}
 	if c := login(testserver.AdminPassword); c == http.StatusOK {

@@ -40,10 +40,12 @@ func Authenticate(c *gin.Context, db *gorm.DB, cfg *config.ServerConfig) bool {
 		slog.Debug("Authenticate: Authorization header not provided")
 		return false
 	}
-	// Parse token, only accepting the HMAC method we sign with.
+	// Parse token, only accepting the HMAC method we sign with. An expiry is
+	// required: tokens from before sign-ins expired have none, and must not
+	// last forever (their owner just signs in again).
 	token, err := jwt.ParseWithClaims(atoken, &entity.TokenClaims{}, func(token *jwt.Token) (interface{}, error) {
 		return []byte(cfg.JWT_SECRET), nil
-	}, jwt.WithValidMethods([]string{jwt.SigningMethodHS256.Alg()}))
+	}, jwt.WithValidMethods([]string{jwt.SigningMethodHS256.Alg()}), jwt.WithExpirationRequired())
 	if err != nil {
 		slog.Error("Authenticate failed to parse token", "error", err)
 		return false
@@ -71,6 +73,13 @@ func Authenticate(c *gin.Context, db *gorm.DB, cfg *config.ServerConfig) bool {
 		res := db.Where("id = ?", claims.UserID).Take(&dbUser)
 		if res.Error != nil {
 			slog.Error("Authenticate: Failed to select user from database", "error", res.Error)
+			return false
+		}
+		// A password change or reset bumps the version, signing out every
+		// token issued before it. Every admin route checks this, because
+		// the /api group's adminByDefault middleware passes db.
+		if claims.Version != dbUser.TokenVersion {
+			slog.Info("Authenticate: token is from before the last password change", "user_id", claims.UserID)
 			return false
 		}
 		c.Set("username", dbUser.Username)

@@ -69,11 +69,11 @@ func TestChangePasswordRequiresLongPassword(t *testing.T) {
 	}
 	var u entity.User
 	s.db.Where("username = ?", "owner").Take(&u)
-	err := s.UserChangePassword(UserPasswordUpdateRequest{OldPassword: goodPassword, NewPassword: "short"}, u.ID)
+	_, err := s.UserChangePassword(UserPasswordUpdateRequest{OldPassword: goodPassword, NewPassword: "short"}, u.ID)
 	if !errors.Is(err, ErrPasswordTooShort) {
 		t.Fatalf("expected ErrPasswordTooShort, got %v", err)
 	}
-	if err := s.UserChangePassword(UserPasswordUpdateRequest{OldPassword: goodPassword, NewPassword: "another-long-password"}, u.ID); err != nil {
+	if _, err := s.UserChangePassword(UserPasswordUpdateRequest{OldPassword: goodPassword, NewPassword: "another-long-password"}, u.ID); err != nil {
 		t.Fatalf("valid change failed: %v", err)
 	}
 }

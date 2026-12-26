@@ -140,15 +140,21 @@ func (s *Service) Login(userL *entity.User) (AuthResponse, error) {
 	return AuthResponse{Token: token}, nil
 }
 
+// TokenLifetime is how long a sign-in lasts before the admin must sign in
+// again.
+const TokenLifetime = 30 * 24 * time.Hour
+
 func (s *Service) signJWT(user *entity.User) (token string, err error) {
+	now := time.Now()
 	// Create new jwt with claim data
 	jwt := jwt.NewWithClaims(jwt.SigningMethodHS256, entity.TokenClaims{
 		UserID:   user.ID,
 		Username: user.Username,
 		Type:     user.Type,
+		Version:  user.TokenVersion,
 		RegisteredClaims: jwt.RegisteredClaims{
-			// ExpiresAt: jwt.NewNumericDate(time.Now().Add(24 * time.Hour)),
-			IssuedAt: jwt.NewNumericDate(time.Now()),
+			ExpiresAt: jwt.NewNumericDate(now.Add(TokenLifetime)),
+			IssuedAt:  jwt.NewNumericDate(now),
 			Issuer:   "watcharr",
 		},
 	})
@@ -263,42 +269,60 @@ func (s *Service) decodeHash(encodedHash string) (p *entity.ArgonParams, salt, h
 	return p, salt, hash, nil
 }
 
-func (s *Service) UserChangePassword(pwds UserPasswordUpdateRequest, userId uint) error {
+// UserChangePassword changes the password and signs out every other browser
+// (by bumping the user's token version). It returns a new token so the
+// browser that made the change stays signed in.
+func (s *Service) UserChangePassword(pwds UserPasswordUpdateRequest, userId uint) (AuthResponse, error) {
 	slog.Debug("userChangePassword request running", "user_id", userId)
 	if err := validatePassword(pwds.NewPassword); err != nil {
-		return err
+		return AuthResponse{}, err
 	}
 	user := new(entity.User)
-	res := s.db.Where("id = ?", userId).Select("password").Take(&user)
+	res := s.db.Where("id = ?", userId).Take(&user)
 	if res.Error != nil {
 		slog.Error("userChangePassword failed - failed to retrieve user from database", "user_id", userId, "error", res.Error)
-		return errors.New("failed to retrieve user")
+		return AuthResponse{}, errors.New("failed to retrieve user")
 	}
 	slog.Debug("userChangePassword user found", "user_id", userId)
 	match, err := s.compareHash(pwds.OldPassword, user.Password)
 	if err != nil {
 		slog.Error("userChangePassword failed - failed to compare passwords", "user_id", userId, "error", err)
-		return errors.New("failed to compare passwords")
+		return AuthResponse{}, errors.New("failed to compare passwords")
 	}
 	if !match {
 		slog.Error("userChangePassword failed - current password hash doesn't match password hash in database", "user_id", userId, "error", err)
-		return errors.New("current password provided doesn't match password in database")
+		return AuthResponse{}, errors.New("current password provided doesn't match password in database")
 	}
-	slog.Debug("userChangePassword hash for current password matches hash in the database", "user_id", userId)
 	slog.Debug("userChangePassword hashing new password", "user_id", userId)
 	hash, err := s.hashPassword(pwds.NewPassword, entity.GetPassArgonParams())
 	if err != nil {
 		slog.Error("userChangePassword failed - failed to hash new password", "user_id", userId, "error", err)
-		return errors.New("failed to hash new password")
+		return AuthResponse{}, errors.New("failed to hash new password")
 	}
-	slog.Debug("userChangePassword new password hashed", "user_id", userId)
-	if err := s.db.Model(&entity.User{}).Where("id = ?", userId).Update("password", hash).Error; err != nil {
+	if err := s.setPassword(user, hash); err != nil {
 		slog.Error("userChangePassword failed - failed to update password in database", "user_id", userId, "error", err)
-		return errors.New("failed to update password")
-	} else {
-		slog.Debug("userChangePassword password updated", "user_id", userId)
+		return AuthResponse{}, errors.New("failed to update password")
 	}
-	return nil
+	slog.Info("Password changed, other sessions signed out", "user_id", userId)
+	token, err := s.signJWT(user)
+	if err != nil {
+		slog.Error("userChangePassword: failed to sign new jwt", "user_id", userId, "error", err)
+		return AuthResponse{}, errors.New("password changed, but failed to get a new auth token")
+	}
+	return AuthResponse{Token: token}, nil
+}
+
+// setPassword saves a new password hash and bumps the token version, so
+// every token issued before now stops working. user is updated in place.
+func (s *Service) setPassword(user *entity.User, hash string) error {
+	res := s.db.Model(&entity.User{}).Where("id = ?", user.ID).Updates(map[string]any{
+		"password":      hash,
+		"token_version": gorm.Expr("token_version + 1"),
+	})
+	if res.Error != nil {
+		return res.Error
+	}
+	return s.db.Select("token_version").Where("id = ?", user.ID).Take(user).Error
 }
 
 var (
@@ -346,9 +370,9 @@ func (s *Service) ResetAdminPassword(username string, newPassword string) (strin
 	if err != nil {
 		return "", fmt.Errorf("failed to hash password: %w", err)
 	}
-	if err := s.db.Model(&entity.User{}).Where("id = ?", admin.ID).Update("password", hash).Error; err != nil {
+	if err := s.setPassword(admin, hash); err != nil {
 		return "", fmt.Errorf("failed to save password: %w", err)
 	}
-	slog.Warn("Admin password was reset from the command line", "username", admin.Username)
+	slog.Warn("Admin password was reset from the command line, all sessions signed out", "username", admin.Username)
 	return admin.Username, nil
 }

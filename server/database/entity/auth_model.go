@@ -73,5 +73,8 @@ type TokenClaims struct {
 	UserID   uint     `json:"userId"`
 	Username string   `json:"username"`
 	Type     UserType `json:"type"`
+	// Must match the user's TokenVersion, which goes up when the password
+	// changes, so older tokens stop working.
+	Version int `json:"ver,omitempty"`
 	jwt.RegisteredClaims
 }

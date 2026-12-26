@@ -112,6 +112,6 @@ func resetPasswordCmd(
 		return 1
 	}
 	fmt.Fprintf(out, "The password for %q was reset. Sign in at /admin with the new password.\n", name)
-	fmt.Fprintln(out, "Browsers that are already signed in stay signed in. To sign them all out, change JWT_SECRET in watcharr.json and restart the server.")
+	fmt.Fprintln(out, "Every browser that was signed in has been signed out.")
 	return 0
 }

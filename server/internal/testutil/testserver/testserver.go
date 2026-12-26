@@ -146,8 +146,10 @@ func (s *Server) SignToken(user entity.User) string {
 		UserID:   user.ID,
 		Username: user.Username,
 		Type:     user.Type,
+		Version:  user.TokenVersion,
 		RegisteredClaims: jwt.RegisteredClaims{
-			IssuedAt: jwt.NewNumericDate(time.Now()),
+			ExpiresAt: jwt.NewNumericDate(time.Now().Add(time.Hour)),
+			IssuedAt:  jwt.NewNumericDate(time.Now()),
 			Issuer:   "watcharr",
 		},
 	}).SignedString([]byte(s.Cfg.JWT_SECRET))
