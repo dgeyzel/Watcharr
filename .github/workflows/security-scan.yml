@@ -1,0 +1,68 @@
+name: Security scan
+
+# New vulnerabilities are published every day, so this also runs weekly even
+# when nothing in the repo changed.
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - "**"
+    tags-ignore:
+      - v*
+  schedule:
+    - cron: "0 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  go-vulns:
+    name: Go (govulncheck)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - uses: actions/checkout@v7.0.0
+
+      - uses: actions/setup-go@v7.0.0
+        with:
+          go-version-file: "server/go.mod"
+
+      # Fails only on vulnerabilities the server's code can actually reach.
+      - name: govulncheck
+        run: go run golang.org/x/vuln/cmd/govulncheck@latest ./...
+
+  npm-audit:
+    name: UI dependencies (npm audit)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.0
+
+      - uses: actions/setup-node@v7.0.0
+        with:
+          node-version: 24
+
+      # Production dependencies only: dev tooling never ships in the image.
+      - name: npm audit (production)
+        run: npm audit --omit=dev --audit-level=moderate
+
+  image:
+    name: Docker image (Trivy)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.0
+
+      - name: Build image
+        run: docker build -t watcharr-scan .
+
+      # Fails on HIGH or CRITICAL issues that already have a fix.
+      - name: Trivy
+        run: |
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock \
+            aquasec/trivy:latest image --scanners vuln \
+            --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 \
+            watcharr-scan
