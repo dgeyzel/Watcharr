@@ -111,6 +111,9 @@ func main() {
 		slog.Info("Starting in DEV mode")
 		isProd = false
 	}
+	if isProd && cfg.TMDB_KEY == "" {
+		slog.Warn("No TMDB_KEY set, using upstream Watcharr's shared key. For a public site, get your own free key at https://www.themoviedb.org/settings/api and set TMDB_KEY.")
+	}
 
 	// Create our database connection.
 	// Migrations are ran before our connection is returned for use.
@@ -120,7 +123,7 @@ func main() {
 		os.Exit(1)
 	}
 
-	opts := app.Options{}
+	opts := app.Options{DevCORS: !isProd}
 	if isProd {
 		// WATCHARR_SKIP_UI lets the UI server be run separately (used by
 		// e2e tests), we still proxy to it.
@@ -135,12 +138,18 @@ func main() {
 
 	go taskl.SetupTasks(cfg, db)
 
-	gine.Run("0.0.0.0:3080")
+	// Hosts like Railway tell the app which port to listen on.
+	port := os.Getenv("PORT")
+	if port == "" {
+		port = "3080"
+	}
+	gine.Run("0.0.0.0:" + port)
 }
 
 // Run UI server
 func runUI() {
 	cmd := exec.Command("node", "ui/index.js")
+	cmd.Env = uiEnv(os.Environ())
 	cmdReader, err := cmd.StdoutPipe()
 	if err != nil {
 		log.Fatal("UI ERR @ get stdout read pipe: ", err)

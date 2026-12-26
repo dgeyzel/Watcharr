@@ -101,24 +101,37 @@ On first start the server writes `data/watcharr.json` with a random `JWT_SECRET`
 }
 ```
 
-| Key               | Purpose                                                                                                                                 |
-| ----------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
-| `JWT_SECRET`      | Signs admin login tokens. Required. Changing it signs the admin out.                                                                    |
-| `TMDB_KEY`        | Your TMDB API key. Optional; the built-in key is used when empty.                                                                       |
-| `DEFAULT_COUNTRY` | Region used for streaming providers (ISO 3166-1 code).                                                                                  |
-| `TMDB_API_BASE`   | TMDB API base url. Default `https://api.themoviedb.org/3`.                                                                              |
-| `TMDB_IMAGE_BASE` | TMDB image base url. Default `https://image.tmdb.org/t/p`.                                                                              |
-| `TRUSTED_PROXIES` | IPs or CIDRs of reverse proxies allowed to set `X-Forwarded-For`, which is used for rate limiting. Leave empty when not behind a proxy. |
-| `TASK_SCHEDULE`   | Overrides for how often background tasks run.                                                                                           |
-| `DEBUG`           | `true` enables debug logging.                                                                                                           |
+| Key               | Purpose                                                                                                                                  |
+| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `JWT_SECRET`      | Signs admin login tokens. Required. Changing it signs the admin out.                                                                     |
+| `TMDB_KEY`        | Your TMDB API key. Optional; upstream Watcharr's shared key is used when empty. Set your own for a public site (free at themoviedb.org). |
+| `DEFAULT_COUNTRY` | Region used for streaming providers (ISO 3166-1 code).                                                                                   |
+| `TMDB_API_BASE`   | TMDB API base url. Default `https://api.themoviedb.org/3`.                                                                               |
+| `TMDB_IMAGE_BASE` | TMDB image base url. Default `https://image.tmdb.org/t/p`.                                                                               |
+| `TRUSTED_PROXIES` | IPs or CIDRs of reverse proxies allowed to set `X-Forwarded-For`, which is used for rate limiting. Leave empty when not behind a proxy.  |
+| `TASK_SCHEDULE`   | Overrides for how often background tasks run.                                                                                            |
+| `DEBUG`           | `true` enables debug logging.                                                                                                            |
 
 Keys that upstream Watcharr used and this fork removed (`SIGNUP_ENABLED`, `JELLYFIN_HOST`, `USE_EMBY`, `PLEX_HOST`, `PLEX_MACHINE_ID`, `HEADER_AUTH`, `SONARR`, `RADARR`, `TWITCH`) are ignored when read, and dropped the next time the config is saved.
 
 ### Environment variables
 
+These override the same keys in `watcharr.json`. Use them on a host like Railway, so secrets live in the host's settings rather than on the data volume. A value set this way is never written to `watcharr.json`, and the server settings page can't change it.
+
+| Variable          | Purpose                                                                                       |
+| ----------------- | --------------------------------------------------------------------------------------------- |
+| `JWT_SECRET`      | At least 32 characters, e.g. from `openssl rand -base64 48`. Changing it signs the admin out. |
+| `TMDB_KEY`        | Your TMDB API key.                                                                            |
+| `TRUSTED_PROXIES` | Comma-separated IPs or CIDRs, e.g. `10.0.0.0/8,100.64.0.0/10`.                                |
+| `DEFAULT_COUNTRY` | ISO 3166-1 code.                                                                              |
+| `DEBUG`           | `true` or `false`.                                                                            |
+
+Other variables:
+
 | Variable           | Purpose                                                                                                                           |
 | ------------------ | --------------------------------------------------------------------------------------------------------------------------------- |
-| `WATCHARR_DATA`    | Data directory. Default `./data`.                                                                                                 |
+| `PORT`             | Port the server listens on. Default `3080`. Hosts like Railway set it.                                                            |
+| `WATCHARR_DATA`    | Data directory. Default `./data` (`/data` in the Docker image).                                                                   |
 | `TMDB_API_BASE`    | Overrides `TMDB_API_BASE` from the config (used by the tests).                                                                    |
 | `TMDB_IMAGE_BASE`  | Overrides `TMDB_IMAGE_BASE` from the config.                                                                                      |
 | `MODE`             | `DEV` runs the API only, for use with `npm run dev`.                                                                              |
@@ -135,6 +148,22 @@ level=WARN msg="Server is in setup. Use this setup token to create the admin acc
 ```
 
 The setup page asks for this token, so nobody who finds a fresh server first can make themselves the admin. The token changes on every restart until the admin exists.
+
+### Security defaults
+
+- **Sign-ins** last 30 days. Changing the password signs out every other browser; a `reset-password` signs out all of them.
+- **Headers:** every response carries HSTS, `X-Content-Type-Options`, `X-Frame-Options: DENY`, `Referrer-Policy` and `Permissions-Policy`. Pages also get a Content-Security-Policy from SvelteKit (`kit.csp` in `svelte.config.js`). If you add a new outside source of images, frames or scripts, add it there too.
+- **CORS:** only in dev mode (`MODE=DEV`). In production the UI and the API share one origin.
+- **Container:** the Docker image starts as root only to make `/data` writable, then runs as the unprivileged `node` user. The UI server listens on 127.0.0.1 only, and never sees the server's secrets.
+- **Config file:** `watcharr.json` is written readable by its owner only.
+
+### Hosting on Railway
+
+1. Create a service from this repository (it builds the `Dockerfile`) and add a volume mounted at `/data`.
+2. Set the service variables `JWT_SECRET` and `TMDB_KEY` (see [Environment variables](#environment-variables)). Railway sets `PORT` itself.
+3. Deploy, copy the setup token from the deploy log, and finish setup at `/setup` straight away.
+4. Find Railway's proxy address: sign in with a wrong password once, and the log line `Failed login attempt` shows the `ip`. With `TRUSTED_PROXIES` empty, that is the proxy, not you. Set `TRUSTED_PROXIES` to that address's private range (e.g. `10.0.0.0/8` or `100.64.0.0/10`) and redeploy. The same log line should now show your own public address, and sending a fake `X-Forwarded-For` header must not change it.
+5. Add your domain under the service's networking settings and set the DNS records Railway shows. Railway issues the HTTPS certificate.
 
 ### Upgrading from upstream Watcharr
 
@@ -461,7 +490,7 @@ If you are still signed in, change the password from the profile page. Otherwise
 With Docker Compose:
 
 ```bash
-docker compose exec watcharr /watcharr reset-password
+docker compose exec -u node watcharr /watcharr reset-password
 ```
 
 With a local build:
@@ -474,10 +503,10 @@ WATCHARR_DATA=../data ./watcharr reset-password
 The password can also be piped in, for scripts:
 
 ```bash
-echo 'a new long password' | docker compose exec -T watcharr /watcharr reset-password
+echo 'a new long password' | docker compose exec -T -u node watcharr /watcharr reset-password
 ```
 
-Browsers that are already signed in stay signed in. To sign every session out, change `JWT_SECRET` in `data/watcharr.json` and restart the server.
+Resetting the password signs out every browser, and so does changing it from the profile page (except the browser you changed it in).
 
 ### Playwright browsers not installed
 

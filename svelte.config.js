@@ -2,6 +2,10 @@ import adapter from "@sveltejs/adapter-node";
 import { vitePreprocess } from "@sveltejs/vite-plugin-svelte";
 import { sveltePreprocess } from "svelte-preprocess";
 
+// `vite dev` (npm run dev): the UI there calls the api on :3080, a different
+// origin (src/lib/util/api.ts). Production builds never allow it.
+const isDevServer = process.argv.includes("dev");
+
 /** @type {import('@sveltejs/kit').Config} */
 const config = {
 	// Consult https://kit.svelte.dev/docs/integrations#preprocessors
@@ -26,6 +30,36 @@ const config = {
 
 		alias: {
 			"@": "src",
+		},
+
+		// Content-Security-Policy for every page. SvelteKit adds a nonce (or
+		// hash) for its own inline scripts, so no other script can run.
+		// Styles need 'unsafe-inline': Svelte transitions and style
+		// attributes are inline.
+		csp: {
+			mode: "auto",
+			directives: {
+				"default-src": ["self"],
+				"script-src": ["self"],
+				"style-src": ["self", "unsafe-inline"],
+				"img-src": [
+					"self",
+					"data:",
+					"blob:",
+					"https://image.tmdb.org",
+					"https://www.themoviedb.org",
+				],
+				"font-src": ["self"],
+				// Any host on :3080, so the dev UI also works when opened by
+				// LAN address (e.g. from a phone).
+				"connect-src": isDevServer ? ["self", "http://*:3080"] : ["self"],
+				// Trailers.
+				"frame-src": ["https://www.youtube-nocookie.com"],
+				"object-src": ["none"],
+				"base-uri": ["self"],
+				"form-action": ["self"],
+				"frame-ancestors": ["none"],
+			},
 		},
 
 		typescript: {

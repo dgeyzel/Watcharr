@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"os"
 	"path"
+	"strconv"
 	"strings"
 
 	"github.com/sbondCo/Watcharr/logging"
@@ -64,6 +65,65 @@ type ServerConfig struct {
 	// of failure.
 	// Set to `true` to enable.
 	DEBUG bool `json:",omitempty"`
+
+	// Keys set by an environment variable (see applyEnv), with the values
+	// they had in watcharr.json, so Write never saves an env var's value
+	// (often a secret) to the file.
+	envKeys  map[string]bool
+	fromFile *ServerConfig
+}
+
+// EnvKeys are the settings an environment variable of the same name
+// overrides. On hosts like Railway these are set as service variables, so
+// secrets never need to be written to the data volume.
+var EnvKeys = []string{"JWT_SECRET", "TMDB_KEY", "TRUSTED_PROXIES", "DEFAULT_COUNTRY", "DEBUG"}
+
+// applyEnv overrides settings from environment variables. An empty variable
+// is ignored.
+func (c *ServerConfig) applyEnv() error {
+	c.fromFile = &ServerConfig{
+		JWT_SECRET:      c.JWT_SECRET,
+		TMDB_KEY:        c.TMDB_KEY,
+		TRUSTED_PROXIES: c.TRUSTED_PROXIES,
+		DEFAULT_COUNTRY: c.DEFAULT_COUNTRY,
+		DEBUG:           c.DEBUG,
+	}
+	c.envKeys = map[string]bool{}
+	for _, k := range EnvKeys {
+		v := strings.TrimSpace(os.Getenv(k))
+		if v == "" {
+			continue
+		}
+		switch k {
+		case "JWT_SECRET":
+			c.JWT_SECRET = v
+		case "TMDB_KEY":
+			c.TMDB_KEY = v
+		case "DEFAULT_COUNTRY":
+			c.DEFAULT_COUNTRY = v
+		case "TRUSTED_PROXIES":
+			c.TRUSTED_PROXIES = nil
+			for _, p := range strings.Split(v, ",") {
+				if p = strings.TrimSpace(p); p != "" {
+					c.TRUSTED_PROXIES = append(c.TRUSTED_PROXIES, p)
+				}
+			}
+		case "DEBUG":
+			b, err := strconv.ParseBool(v)
+			if err != nil {
+				return fmt.Errorf("environment variable DEBUG must be true or false, got %q", v)
+			}
+			c.DEBUG = b
+		}
+		c.envKeys[k] = true
+		slog.Info("Config: setting taken from environment variable", "key", k)
+	}
+	return nil
+}
+
+// FromEnv reports if setting k was set by an environment variable.
+func (c *ServerConfig) FromEnv(k string) bool {
+	return c.envKeys[k]
 }
 
 // ServerConfig, but with JWT_SECRET removed from json.
@@ -121,6 +181,9 @@ func (c *ServerConfig) UpdateConfig(k string, v any) error {
 	if v == nil {
 		return errors.New("invalid value")
 	}
+	if c.FromEnv(k) {
+		return fmt.Errorf("%s is set by an environment variable, change it there", k)
+	}
 	switch k {
 	case "TMDB_KEY":
 		s, ok := v.(string)
@@ -153,12 +216,54 @@ func (c *ServerConfig) UpdateConfig(k string, v any) error {
 }
 
 // Write current Config to file
+// Settings that came from environment variables keep their file values.
 func (c *ServerConfig) Write() error {
-	barej, err := json.MarshalIndent(*c, "", "\t")
+	out := *c
+	if c.FromEnv("JWT_SECRET") {
+		out.JWT_SECRET = c.fromFile.JWT_SECRET
+	}
+	if c.FromEnv("TMDB_KEY") {
+		out.TMDB_KEY = c.fromFile.TMDB_KEY
+	}
+	if c.FromEnv("TRUSTED_PROXIES") {
+		out.TRUSTED_PROXIES = c.fromFile.TRUSTED_PROXIES
+	}
+	if c.FromEnv("DEFAULT_COUNTRY") {
+		out.DEFAULT_COUNTRY = c.fromFile.DEFAULT_COUNTRY
+	}
+	if c.FromEnv("DEBUG") {
+		out.DEBUG = c.fromFile.DEBUG
+	}
+	barej, err := json.MarshalIndent(out, "", "\t")
 	if err != nil {
 		return err
 	}
-	return os.WriteFile(path.Join(DataPath, "watcharr.json"), barej, 0755)
+	return writeConfigFile(barej)
+}
+
+// writeConfigFile writes watcharr.json readable by its owner only: it holds
+// the JWT secret. os.WriteFile only sets the mode on a new file, so the mode
+// is also fixed on an existing one (older versions created it as 0755).
+func writeConfigFile(b []byte) error {
+	p := path.Join(DataPath, "watcharr.json")
+	if err := os.WriteFile(p, b, 0600); err != nil {
+		return err
+	}
+	return os.Chmod(p, 0600)
+}
+
+// restrictConfigFile makes an existing watcharr.json owner only, if an older
+// version left it readable by others.
+func restrictConfigFile(p string) {
+	fi, err := os.Stat(p)
+	if err != nil || fi.Mode().Perm()&0077 == 0 {
+		return
+	}
+	if err := os.Chmod(p, 0600); err != nil {
+		slog.Warn("watcharr.json is readable by other users and could not be made private", "path", p, "error", err)
+		return
+	}
+	slog.Info("Made watcharr.json readable by its owner only", "path", p)
 }
 
 // Read config file
@@ -175,15 +280,13 @@ func read() (*ServerConfig, error) {
 		}
 		return nil, err
 	}
+	restrictConfigFile(cfgPath)
 
 	c := new(ServerConfig)
 	// Unknown (e.g. removed) keys are ignored.
 	if err = json.Unmarshal(b, c); err != nil {
 		return nil, configError(cfgPath, b, err)
 	}
-
-	initFromConfig(c)
-
 	return c, nil
 }
 
@@ -225,15 +328,27 @@ func generateConfig() (*ServerConfig, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &cfg, os.WriteFile(path.Join(DataPath, "watcharr.json"), barej, 0755)
+	return &cfg, writeConfigFile(barej)
 }
 
+// MinJWTSecretLength is the shortest JWT_SECRET accepted from an environment
+// variable (the generated one is 64 characters). Anyone who knows the secret
+// can sign in as the admin.
+const MinJWTSecretLength = 32
+
 // Get server config.
-// Reads from config file.
+// Reads from config file, then applies environment variable overrides.
 func Get() (*ServerConfig, error) {
 	cfg, err := read()
 	if err != nil {
 		return nil, err
+	}
+	if err := cfg.applyEnv(); err != nil {
+		return nil, err
+	}
+	initFromConfig(cfg)
+	if cfg.FromEnv("JWT_SECRET") && len(cfg.JWT_SECRET) < MinJWTSecretLength {
+		return nil, fmt.Errorf("environment variable JWT_SECRET must be at least %d characters", MinJWTSecretLength)
 	}
 	return cfg, nil
 }

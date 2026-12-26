@@ -8,9 +8,7 @@ import (
 	"net/http"
 	"net/http/httputil"
 	"strings"
-	"time"
 
-	"github.com/gin-contrib/cors"
 	"github.com/gin-gonic/gin"
 	"github.com/gin-gonic/gin/binding"
 	"github.com/go-playground/validator/v10"
@@ -49,6 +47,9 @@ type Options struct {
 	// Transport for fetching pages when resolving pasted urls (nil = real
 	// network). Tests pass a fake one.
 	FetchTransport http.RoundTripper
+	// Allow cross origin requests, for dev mode only (the UI runs on its
+	// own port there).
+	DevCORS bool
 }
 
 // NewEngine creates the Gin engine with every feature's routes registered.
@@ -67,27 +68,12 @@ func NewEngine(db *gorm.DB, cfg *config.ServerConfig, opts Options) *gin.Engine 
 		v.RegisterValidation("validdiscoverfilter", domain.ValidDiscoverFilter)
 	}
 
-	gine.Use(cors.New(cors.Config{
-		AllowOrigins: []string{"*"},
-		AllowMethods: []string{"GET", "POST", "PUT", "DELETE", "OPTIONS"},
-		AllowHeaders: []string{
-			"Content-Type",
-			"Content-Length",
-			"Accept-Encoding",
-			"X-CSRF-Token",
-			"Authorization",
-			"accept",
-			"origin",
-			"Cache-Control",
-			"X-Requested-With",
-		},
-		ExposeHeaders: []string{
-			"Content-Length",
-			"watcharr-lastviewedseason-saved",
-		},
-		AllowCredentials: true,
-		MaxAge:           12 * time.Hour,
-	}))
+	gine.Use(securityHeaders)
+	// Production serves the UI and the api from one origin, so it needs no
+	// CORS. Only dev (UI on the vite server, api on :3080) is cross origin.
+	if opts.DevCORS {
+		gine.Use(devCORS())
+	}
 	gine.NoRoute(noRouteHandler(opts.UIProxyHost))
 
 	api := gine.Group("/api")
