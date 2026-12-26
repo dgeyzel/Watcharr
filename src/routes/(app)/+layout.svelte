@@ -241,8 +241,8 @@
 	<div class="wrapper">
 		<div class="left-side">
 			<a href={resolve("/")}>
-				<span class="large">Watcharr</span>
-				<span class="small">W</span>
+				<span class="large">DG's List</span>
+				<span class="small">D</span>
 			</a>
 		</div>
 		<div class="search">
