@@ -1,6 +1,6 @@
 module github.com/sbondCo/Watcharr
 
-go 1.26.0
+go 1.26.12
 
 require (
 	github.com/buckket/go-blurhash v1.1.0
