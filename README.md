@@ -1,4 +1,4 @@
-# Watcharr Review Site
+# DG's List Movie Review Site
 
 A personal, read-only review site for the movies and TV shows one owner has watched. Visitors browse the owner's list, S to F tiers and written reviews without signing in. The owner signs in at `/admin` and keeps every management feature: adding titles, rating, reviewing, importing and server settings.
 
