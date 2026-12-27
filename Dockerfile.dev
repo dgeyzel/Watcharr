@@ -1,0 +1,10 @@
+# Go toolchain for building and testing the server without installing Go.
+# Keep the Go version in step with ./Dockerfile and server/go.mod.
+#
+# Build (stdin, so the repo isn't sent as build context):
+#   PowerShell: Get-Content Dockerfile.dev | docker build -t watcharr-go-dev -
+#   sh:         docker build -t watcharr-go-dev - < Dockerfile.dev
+FROM golang:1.26.12-alpine3.24
+RUN apk add --no-cache musl-dev gcc build-base git
+ENV CGO_ENABLED=1 CGO_CFLAGS=-D_LARGEFILE64_SOURCE
+WORKDIR /app/server
