@@ -312,3 +312,31 @@ export function changeUserPassword(
 			if (typeof done !== "undefined") done(errMsg);
 		});
 }
+
+export function changeUsername(
+	password: string,
+	newUsername: string,
+	done?: (errMsg?: string) => void,
+) {
+	const nid = notify({ type: "loading", text: "Changing Username" });
+	req
+		.post<{ token?: string }>("/auth/change_username", {
+			password,
+			newUsername,
+		})
+		.then((resp) => {
+			// The new token carries the new name.
+			if (resp?.token) {
+				localStorage.setItem("token", resp.token);
+			}
+			if (store.userInfo) store.userInfo.username = newUsername.trim();
+			notify({ id: nid, type: "success", text: "Username Changed" });
+			if (typeof done !== "undefined") done();
+		})
+		.catch((err) => {
+			const errMsg = ReqerError.getMsg(err, "Couldn't Change Username");
+			console.error("Failed to change username on the server", err);
+			unNotify(nid);
+			if (typeof done !== "undefined") done(errMsg);
+		});
+}

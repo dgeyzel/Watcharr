@@ -13,6 +13,7 @@
 	import { notify } from "@/lib/util/notify";
 	import UserAvatar from "@/lib/img/UserAvatar.svelte";
 	import PwChangeModal from "@/routes/(app)/profile/modals/PwChangeModal.svelte";
+	import UsernameChangeModal from "@/routes/(app)/profile/modals/UsernameChangeModal.svelte";
 	import RegionDropDown from "@/lib/RegionDropDown.svelte";
 	import RatingSetting from "@/lib/rating/RatingSetting.svelte";
 	import { toggleTheme } from "@/lib/util/theme";
@@ -30,6 +31,7 @@
 	let includePreviouslyWatchedDisabled = $state(false);
 	let automateShowStatusesDisabled = $state(false);
 	let pwChangeModalOpen = $state(false);
+	let usernameChangeModalOpen = $state(false);
 	let getProfilePromise = $state(getProfile());
 
 	async function getProfile() {
@@ -278,6 +280,11 @@
 						pwChangeModalOpen = true;
 					}}>Change Password</button
 				>
+				<button
+					onclick={() => {
+						usernameChangeModalOpen = true;
+					}}>Change Username</button
+				>
 			</div>
 			{#if exportModalOpen}
 				<ExportListModal
@@ -293,6 +300,14 @@
 						pwChangeModalOpen = false;
 					}}
 				></PwChangeModal>
+			{/if}
+			{#if usernameChangeModalOpen}
+				<UsernameChangeModal
+					userName={user?.username}
+					onClose={() => {
+						usernameChangeModalOpen = false;
+					}}
+				/>
 			{/if}
 		</div>
 	</div>
@@ -366,6 +381,10 @@
 				flex-flow: row;
 				gap: 10px;
 				align-items: center;
+
+				&.btns {
+					flex-wrap: wrap;
+				}
 
 				&.btns button {
 					width: max-content;

@@ -2,6 +2,7 @@ package auth
 
 import (
 	"errors"
+	"strings"
 	"testing"
 
 	"github.com/sbondCo/Watcharr/config"
@@ -121,5 +122,53 @@ func TestResetAdminPassword(t *testing.T) {
 	}
 	if name, err := s.ResetAdminPassword("owner2", newPassword); err != nil || name != "owner2" {
 		t.Fatalf("named reset: %q %v", name, err)
+	}
+}
+
+func TestChangeUsername(t *testing.T) {
+	s := newService(t)
+	if _, err := s.RegisterFirstUser(&UserRegisterRequest{Username: "owner", Password: goodPassword}); err != nil {
+		t.Fatal(err)
+	}
+	var u entity.User
+	s.db.Where("username = ?", "owner").Take(&u)
+	s.db.Create(&entity.User{Username: "guest", Password: "x", Permissions: entity.PERM_NONE})
+
+	cases := []struct {
+		name, password, newName string
+		want                    error
+	}{
+		{"wrong password", "wrong-password-here", "new-owner", ErrIncorrectPassword},
+		{"empty", goodPassword, "   ", ErrUsernameInvalid},
+		{"too long", goodPassword, strings.Repeat("a", MaxUsernameLength+1), ErrUsernameInvalid},
+		{"control character", goodPassword, "new\nowner", ErrUsernameInvalid},
+		{"taken by another account", goodPassword, "guest", ErrUsernameTaken},
+	}
+	for _, c := range cases {
+		_, err := s.UserChangeUsername(UserUsernameUpdateRequest{Password: c.password, NewUsername: c.newName}, u.ID)
+		if !errors.Is(err, c.want) {
+			t.Fatalf("%s: got %v, want %v", c.name, err, c.want)
+		}
+	}
+	if _, err := s.Login(&entity.User{Username: "owner", Password: goodPassword}); err != nil {
+		t.Fatalf("refused changes must keep the old name: %v", err)
+	}
+
+	resp, err := s.UserChangeUsername(UserUsernameUpdateRequest{Password: goodPassword, NewUsername: "  New Owner  "}, u.ID)
+	if err != nil {
+		t.Fatalf("valid change failed: %v", err)
+	}
+	if resp.Token == "" {
+		t.Fatal("no new token returned")
+	}
+	if _, err := s.Login(&entity.User{Username: "New Owner", Password: goodPassword}); err != nil {
+		t.Fatalf("sign in with the new (trimmed) name failed: %v", err)
+	}
+	if _, err := s.Login(&entity.User{Username: "owner", Password: goodPassword}); err == nil {
+		t.Fatal("old name still signs in")
+	}
+	// Keeping the same name is allowed.
+	if _, err := s.UserChangeUsername(UserUsernameUpdateRequest{Password: goodPassword, NewUsername: "New Owner"}, u.ID); err != nil {
+		t.Fatalf("same name: %v", err)
 	}
 }

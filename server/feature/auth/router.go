@@ -41,6 +41,8 @@ func (r *Router) AddRoutes() {
 	{
 		// Change password
 		auth.POST("/change_password", r.UpdateUserPassword)
+		// Change username
+		auth.POST("/change_username", r.UpdateUsername)
 	}
 }
 
@@ -87,4 +89,29 @@ func (r *Router) UpdateUserPassword(c *gin.Context) {
 		return
 	}
 	c.AbortWithStatusJSON(http.StatusBadRequest, router.ErrorResponse{Error: err.Error()})
+}
+
+// Change username
+func (r *Router) UpdateUsername(c *gin.Context) {
+	userId := c.MustGet("userId").(uint)
+	var req UserUsernameUpdateRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.AbortWithStatusJSON(http.StatusBadRequest, router.ErrorResponse{Error: err.Error()})
+		return
+	}
+	resp, err := r.service.UserChangeUsername(req, userId)
+	if err != nil {
+		status := http.StatusInternalServerError
+		switch {
+		case errors.Is(err, ErrUsernameInvalid):
+			status = http.StatusBadRequest
+		case errors.Is(err, ErrUsernameTaken):
+			status = http.StatusConflict
+		case errors.Is(err, ErrIncorrectPassword):
+			status = http.StatusForbidden
+		}
+		c.JSON(status, router.ErrorResponse{Error: err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, resp)
 }

@@ -2,6 +2,7 @@ package app_test
 
 import (
 	"net/http"
+	"net/http/httptest"
 	"testing"
 	"time"
 
@@ -122,5 +123,62 @@ func TestResetPasswordSignsOutAllTokens(t *testing.T) {
 		"username": testserver.AdminUsername, "password": "a-brand-new-long-password",
 	}, ""); rec.Code != http.StatusOK {
 		t.Fatalf("login with reset password: got %d", rec.Code)
+	}
+}
+
+// Changing the username needs the password, keeps every session signed in,
+// and shows the new name to visitors straight away.
+func TestChangeUsername(t *testing.T) {
+	s := testserver.New(t)
+	browserA := s.SeedAdmin()
+	browserB := s.SignToken(adminUser(t, s))
+
+	change := func(token, password, name string) *httptest.ResponseRecorder {
+		return s.Do(http.MethodPost, "/api/auth/change_username", map[string]string{
+			"password": password, "newUsername": name,
+		}, token)
+	}
+	if rec := change("", testserver.AdminPassword, "dg"); rec.Code != http.StatusUnauthorized {
+		t.Fatalf("signed out: got %d, want 401", rec.Code)
+	}
+	if rec := change(browserA, "wrong-password-here", "dg"); rec.Code != http.StatusForbidden {
+		t.Fatalf("wrong password: got %d, want 403", rec.Code)
+	}
+	if rec := change(browserA, testserver.AdminPassword, ""); rec.Code != http.StatusBadRequest {
+		t.Fatalf("empty name: got %d, want 400", rec.Code)
+	}
+
+	rec := change(browserA, testserver.AdminPassword, "dg")
+	if rec.Code != http.StatusOK {
+		t.Fatalf("change_username: got %d: %s", rec.Code, rec.Body.String())
+	}
+	fresh := testserver.DecodeJSON[struct {
+		Token string `json:"token"`
+	}](t, rec).Token
+	if fresh == "" {
+		t.Fatal("change_username returned no new token")
+	}
+	for name, tok := range map[string]string{"old token": browserA, "other browser": browserB, "new token": fresh} {
+		if rec := s.Do(http.MethodGet, "/api/watched", nil, tok); rec.Code != http.StatusOK {
+			t.Fatalf("%s after rename: got %d, want 200", name, rec.Code)
+		}
+	}
+
+	owner := testserver.DecodeJSON[struct {
+		Username string `json:"username"`
+	}](t, s.Do(http.MethodGet, "/api/public/owner", nil, ""))
+	if owner.Username != "dg" {
+		t.Fatalf("public owner name: got %q, want %q", owner.Username, "dg")
+	}
+
+	if rec := s.Do(http.MethodPost, "/api/auth/", map[string]string{
+		"username": "dg", "password": testserver.AdminPassword,
+	}, ""); rec.Code != http.StatusOK {
+		t.Fatalf("sign in with new name: got %d", rec.Code)
+	}
+	if rec := s.Do(http.MethodPost, "/api/auth/", map[string]string{
+		"username": testserver.AdminUsername, "password": testserver.AdminPassword,
+	}, ""); rec.Code == http.StatusOK {
+		t.Fatal("old name still signs in")
 	}
 }

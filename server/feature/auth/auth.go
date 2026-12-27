@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"strings"
 	"time"
+	"unicode"
 	"unicode/utf8"
 
 	"github.com/golang-jwt/jwt/v5"
@@ -40,6 +41,11 @@ type AuthResponse struct {
 type UserPasswordUpdateRequest struct {
 	OldPassword string `json:"oldPassword" binding:"required"`
 	NewPassword string `json:"newPassword" binding:"required"`
+}
+
+type UserUsernameUpdateRequest struct {
+	Password    string `json:"password" binding:"required"`
+	NewUsername string `json:"newUsername" binding:"required"`
 }
 
 type AvailableAuthProvidersResponse struct {
@@ -291,7 +297,7 @@ func (s *Service) UserChangePassword(pwds UserPasswordUpdateRequest, userId uint
 	}
 	if !match {
 		slog.Error("userChangePassword failed - current password hash doesn't match password hash in database", "user_id", userId, "error", err)
-		return AuthResponse{}, errors.New("current password provided doesn't match password in database")
+		return AuthResponse{}, ErrIncorrectPassword
 	}
 	slog.Debug("userChangePassword hashing new password", "user_id", userId)
 	hash, err := s.hashPassword(pwds.NewPassword, entity.GetPassArgonParams())
@@ -308,6 +314,77 @@ func (s *Service) UserChangePassword(pwds UserPasswordUpdateRequest, userId uint
 	if err != nil {
 		slog.Error("userChangePassword: failed to sign new jwt", "user_id", userId, "error", err)
 		return AuthResponse{}, errors.New("password changed, but failed to get a new auth token")
+	}
+	return AuthResponse{Token: token}, nil
+}
+
+// MaxUsernameLength is the longest username allowed, in characters.
+const MaxUsernameLength = 64
+
+var (
+	ErrUsernameInvalid   = fmt.Errorf("username must be 1 to %d characters, with no control characters", MaxUsernameLength)
+	ErrUsernameTaken     = errors.New("that username is already taken")
+	ErrIncorrectPassword = errors.New("current password provided doesn't match password in database")
+)
+
+// cleanUsername trims spaces from a new username and checks it is usable.
+func cleanUsername(name string) (string, error) {
+	name = strings.TrimSpace(name)
+	n := utf8.RuneCountInString(name)
+	if n == 0 || n > MaxUsernameLength || !utf8.ValidString(name) {
+		return "", ErrUsernameInvalid
+	}
+	for _, r := range name {
+		if unicode.IsControl(r) {
+			return "", ErrUsernameInvalid
+		}
+	}
+	return name, nil
+}
+
+// UserChangeUsername renames the user after checking their password. Other
+// sessions stay signed in (the server reads the name from the database, not
+// the token), and a new token carrying the new name is returned.
+func (s *Service) UserChangeUsername(req UserUsernameUpdateRequest, userId uint) (AuthResponse, error) {
+	newName, err := cleanUsername(req.NewUsername)
+	if err != nil {
+		return AuthResponse{}, err
+	}
+	user := new(entity.User)
+	if res := s.db.Where("id = ?", userId).Take(&user); res.Error != nil {
+		slog.Error("userChangeUsername: failed to retrieve user", "user_id", userId, "error", res.Error)
+		return AuthResponse{}, errors.New("failed to retrieve user")
+	}
+	match, err := s.compareHash(req.Password, user.Password)
+	if err != nil {
+		slog.Error("userChangeUsername: failed to compare passwords", "user_id", userId, "error", err)
+		return AuthResponse{}, errors.New("failed to compare passwords")
+	}
+	if !match {
+		slog.Warn("userChangeUsername: incorrect password", "user_id", userId)
+		return AuthResponse{}, ErrIncorrectPassword
+	}
+	if newName != user.Username {
+		// Sign in looks users up by name, so no other account may share it.
+		var taken int64
+		if err := s.db.Model(&entity.User{}).Where("username = ? AND id <> ?", newName, user.ID).Count(&taken).Error; err != nil {
+			slog.Error("userChangeUsername: failed to check username", "user_id", userId, "error", err)
+			return AuthResponse{}, errors.New("failed to check username")
+		}
+		if taken > 0 {
+			return AuthResponse{}, ErrUsernameTaken
+		}
+		if err := s.db.Model(&entity.User{}).Where("id = ?", user.ID).Update("username", newName).Error; err != nil {
+			slog.Error("userChangeUsername: failed to update username", "user_id", userId, "error", err)
+			return AuthResponse{}, errors.New("failed to update username")
+		}
+		slog.Info("Username changed", "user_id", userId, "old", user.Username, "new", newName)
+		user.Username = newName
+	}
+	token, err := s.signJWT(user)
+	if err != nil {
+		slog.Error("userChangeUsername: failed to sign new jwt", "user_id", userId, "error", err)
+		return AuthResponse{}, errors.New("username changed, but failed to get a new auth token")
 	}
 	return AuthResponse{Token: token}, nil
 }
