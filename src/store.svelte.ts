@@ -13,7 +13,8 @@ import { toggleTheme } from "./lib/util/theme";
 
 type ActiveSort = [string, string | undefined] | [];
 
-export const defaultSort: ActiveSort = ["DATEADDED", "DOWN"];
+// Best tier first (S to F).
+export const defaultSort: ActiveSort = ["TIER", "DOWN"];
 
 interface Store {
 	userInfo: PrivateUser | undefined;
@@ -115,7 +116,7 @@ export const store = {
 	},
 	set activeSort(v) {
 		_store.activeSort = v;
-		localStorage.setItem("activeFilter", JSON.stringify(v));
+		localStorage.setItem("activeSort", JSON.stringify(v));
 		console.debug("Store: Saved activeSort:", v);
 		updateSortAndFiltersForQueryParams();
 	},
@@ -228,6 +229,25 @@ if (browser) {
 }
 
 /**
+ * The sort used to be saved as "activeFilter", with date added (newest first)
+ * as the default. Logging out saved that default too, so drop it to let the
+ * current default apply. Any other saved sort was picked by the user, keep it.
+ */
+function migrateSavedSort() {
+	const old = localStorage.getItem("activeFilter");
+	if (!old) {
+		return;
+	}
+	if (
+		old !== '["DATEADDED","DOWN"]' &&
+		localStorage.getItem("activeSort") === null
+	) {
+		localStorage.setItem("activeSort", old);
+	}
+	localStorage.removeItem("activeFilter");
+}
+
+/**
  * Restore state from localStorage and apply values into
  * our `store`.
  * Rehydrates directly into `_store` (the real store)
@@ -237,9 +257,10 @@ if (browser) {
 function rehydrateStore() {
 	console.info("rehydrateStore: Running..");
 	// Restore activeSort
-	const raf = localStorage.getItem("activeFilter");
-	if (raf) {
-		_store.activeSort = JSON.parse(raf);
+	migrateSavedSort();
+	const savedSort = localStorage.getItem("activeSort");
+	if (savedSort) {
+		_store.activeSort = JSON.parse(savedSort);
 		console.debug(
 			"rehydrateStore: Restored activeSort:",
 			$state.snapshot(store.activeSort),

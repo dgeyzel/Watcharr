@@ -14,7 +14,12 @@ describe("SortMenu", () => {
 		expect(TIERS).toEqual(["S", "A", "B", "C", "D", "F"]);
 	});
 
+	it("the default sort is tier, S first", () => {
+		expect(defaultSort).toEqual(["TIER", "DOWN"]);
+	});
+
 	it("tier sort starts S first (down), then F first (up), then off", async () => {
+		store.activeSort = [];
 		render(SortMenu);
 		const tier = screen.getByRole("button", { name: "Tier" });
 		await fireEvent.click(tier);

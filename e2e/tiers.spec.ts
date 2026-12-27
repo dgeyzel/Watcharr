@@ -52,13 +52,10 @@ test.describe("tiers for visitors", () => {
 		await expect(page.locator(".tier-badge, .tier-unrated")).toHaveCount(0);
 	});
 
-	test("sort by tier is S to F with not rated after", async ({ page }) => {
+	test("default sort is tier, S to F with not rated after", async ({
+		page,
+	}) => {
 		await page.goto("/");
-		await page.locator("button.sort").click();
-		// The active sort gets a direction arrow (::before) in its accessible name.
-		const tierSort = page.getByRole("button", { name: /^(↑ |↓ )?Tier$/ });
-		// The first click sorts best first (S to F).
-		await tierSort.click();
 		const titles = page.locator("ul li h2");
 		await expect(titles.first()).toContainText("Breaking Bad");
 		const order = (await titles.allTextContents()).map((t) =>
@@ -72,8 +69,11 @@ test.describe("tiers for visitors", () => {
 			"Forrest Gump",
 			"Stranger Things",
 		]);
-		// Second click flips the tiers only (F to S), not rated and planned
-		// stay last.
+		await page.locator("button.sort").click();
+		// The active sort gets a direction arrow (::before) in its accessible name.
+		const tierSort = page.getByRole("button", { name: /^(↑ |↓ )?Tier$/ });
+		// Already sorted S to F, so a click flips the tiers only (F to S), not
+		// rated and planned stay last.
 		await tierSort.click();
 		await expect(titles.first()).toContainText("Game of Thrones");
 		expect(
@@ -88,8 +88,6 @@ test.describe("tiers for visitors", () => {
 			"Forrest Gump",
 			"Stranger Things",
 		]);
-		// Third click turns the sort off (default order for other tests).
-		await tierSort.click();
 	});
 
 	test("filter by tier", async ({ page }) => {
