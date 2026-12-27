@@ -66,7 +66,7 @@
 </script>
 
 <svelte:head>
-	<title>Setup Watcharr</title>
+	<title>Set Up DG's List</title>
 </svelte:head>
 
 <div>
@@ -106,7 +106,10 @@
 			/>
 
 			<div class="login-btns">
-				<button type="submit"><span class="watcharr">W</span>Set Up</button>
+				<button type="submit">
+					<img class="logo" src="/favicon.svg" alt="" />
+					Set Up
+				</button>
 			</div>
 		</form>
 	</div>
@@ -156,10 +159,9 @@
 			flex-flow: row;
 			gap: 10px;
 
-			.watcharr {
-				font-family: "Rampart One";
-				font-size: 18px;
-				line-height: 18px;
+			.logo {
+				width: 22px;
+				height: 22px;
 			}
 		}
 	}

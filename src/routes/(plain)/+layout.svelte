@@ -7,7 +7,7 @@
 </script>
 
 <nav>
-	<h1>Watcharr</h1>
+	<h1>DG's List</h1>
 </nav>
 
 {@render children?.()}

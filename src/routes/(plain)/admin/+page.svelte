@@ -89,7 +89,10 @@
 			/>
 
 			<div class="login-btns">
-				<button type="submit"><span class="watcharr">W</span>Login</button>
+				<button type="submit">
+					<img class="logo" src="/favicon.svg" alt="" />
+					Login
+				</button>
 			</div>
 		</form>
 	</div>
@@ -131,10 +134,9 @@
 			flex-flow: row;
 			gap: 10px;
 
-			.watcharr {
-				font-family: "Rampart One";
-				font-size: 19px;
-				line-height: 19px;
+			.logo {
+				width: 22px;
+				height: 22px;
 			}
 		}
 	}
