@@ -24,7 +24,7 @@ What this fork changes (a notice of modifications, as GPL-3.0 section 5(a) asks)
 
 ### For visitors
 
-- Browse the owner's list with posters, sorting and filters (status, type, tier)
+- Browse the owner's list with posters, sorted by tier (S first) by default, with other sorts and filters (status, type, tier)
 - A tier badge on every poster, or "not rated yet" for watched titles with no tier
 - Title pages with the tier, the written review and TMDB details (cast, overview, runtime)
 - Tag pages, and search within the owner's list
@@ -40,6 +40,7 @@ What this fork changes (a notice of modifications, as GPL-3.0 section 5(a) asks)
 - Import from a text list, a movie CSV (name, IMDb link, tier), TMDB CSV, IMDb CSV, Movary, MyAnimeList, Ryot, TodoMovies, Trakt and Watcharr exports
 - Fix failed import rows, or add any title, by pasting a TMDB, IMDb, Letterboxd or Rotten Tomatoes link
 - Export the list (including tiers and hidden flags) as a Watcharr JSON file
+- Change the username and password from the profile page
 - Server settings: TMDB key, default country, debug logging and scheduled tasks
 
 ## Tech Stack
@@ -52,7 +53,7 @@ What this fork changes (a notice of modifications, as GPL-3.0 section 5(a) asks)
 
 ## Requirements
 
-- Go 1.26 or newer (see `server/go.mod`)
+- Go 1.26.12 or newer (see `server/go.mod`)
 - Node.js 24 (the version used by the `Dockerfile`)
 - gcc, because SQLite is built with CGO
 - A TMDB API key (recommended). A shared default key is built in, but your own key avoids its rate limits. Get one from [themoviedb.org](https://www.themoviedb.org/settings/api).
@@ -354,6 +355,7 @@ Watcharr/
 ├── static/                      Icons, logos and other static files
 ├── scripts/                     Build helpers (e2e binaries)
 ├── Dockerfile
+├── Dockerfile.dev               Go toolchain image for building and testing in Docker
 ├── docker-compose.yml           Runs the published image
 └── docker-compose.dev.yml       Builds and runs the checkout
 ```
@@ -389,7 +391,7 @@ Every public endpoint and the stats use this one rule.
 
 ### Tiers and numeric ratings
 
-The tier is a separate nullable column (`watched.tier`) holding exactly `S`, `A`, `B`, `C`, `D` or `F`; anything else, including lowercase letters, is rejected. The numeric rating keeps its own column and the admin's chosen rating system. Nothing converts one into the other. Imports store numeric ratings as before and leave the tier empty, unless the file itself has a tier column (the movie CSV, or a Watcharr export). Sorting by tier goes S to F, then watched titles with no tier, then Planned titles.
+The tier is a separate nullable column (`watched.tier`) holding exactly `S`, `A`, `B`, `C`, `D` or `F`; anything else, including lowercase letters, is rejected. The numeric rating keeps its own column and the admin's chosen rating system. Nothing converts one into the other. Imports store numeric ratings as before and leave the tier empty, unless the file itself has a tier column (the movie CSV, or a Watcharr export). Sorting by tier, the default, goes S to F, then watched titles with no tier, then Planned titles. Each browser remembers the last sort picked in it; signing out resets it to tier.
 
 ### Resolving pasted urls
 
@@ -457,7 +459,18 @@ sh scripts/e2e-build-go.sh
 npm run test:e2e
 ```
 
-To run everything in Docker without installing Go or Node, see `e2e/README.md`.
+### Running tests with Docker only
+
+`Dockerfile.dev` is a Go and gcc image, so the Go tests can run without installing either. Build it once, and again whenever the Go version in it changes:
+
+```bash
+docker build -t watcharr-go-dev - < Dockerfile.dev
+docker run --rm -v "$PWD:/app" watcharr-go-dev go test ./...
+```
+
+In PowerShell, build it with `Get-Content Dockerfile.dev | docker build -t watcharr-go-dev -`. Keep its Go version the same as in `Dockerfile`.
+
+To run the end-to-end tests in Docker, see `e2e/README.md`.
 
 ### Test structure
 
@@ -482,6 +495,10 @@ Errors such as `cgo: C compiler "gcc" not found` or `Binary was compiled with 'C
 ### Missing or rejected TMDB key
 
 If titles, posters or search results don't load and the log shows TMDB errors, set your own `TMDB_KEY` in `data/watcharr.json` or on the server settings page, then restart.
+
+### Changing the admin username
+
+Use **Change Username** on the profile page. It asks for your current password, and you stay signed in everywhere.
 
 ### Lost admin password
 
