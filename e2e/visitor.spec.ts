@@ -68,6 +68,29 @@ test.describe("visitor", () => {
 		await expect(posters.filter({ hasText: "Inception" })).toHaveCount(0);
 	});
 
+	test("search bar keeps a trailing space while typing", async ({ page }) => {
+		await page.goto("/");
+		const search = page.getByPlaceholder("Search").first();
+		await search.click();
+		await page.keyboard.type("figh");
+		await page.waitForURL(/query=figh&/);
+
+		// Finish the word, add a space, then pause for longer than the debounce.
+		await page.keyboard.type("t ");
+		await page.waitForURL(/query=fight&/);
+		await page.waitForTimeout(1000);
+		await expect(search).toHaveValue("fight ");
+
+		await page.keyboard.type("club");
+		await page.waitForURL(/query=fight%2520club&/);
+		await expect(search).toHaveValue("fight club");
+		await expect(search).toBeFocused();
+
+		// The back button still updates the search bar.
+		await page.goBack();
+		await expect(search).toHaveValue("fight");
+	});
+
 	test("search only searches the owner's list", async ({ page }) => {
 		await page.goto("/search?query=fight");
 		const posters = page.locator("ul li h2");

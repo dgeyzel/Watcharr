@@ -82,6 +82,15 @@
 				const target = ev.target as HTMLInputElement;
 				const query = target?.value.trim();
 				if (!query) return;
+				// Nothing to search if the query didn't really change (eg only a space
+				// was added after a word). Enter can still force a new search.
+				if (
+					ev.key !== "Enter" &&
+					page.route?.id === "/(app)/search" &&
+					page.url.searchParams.get("query") === encodeURIComponent(query)
+				) {
+					return;
+				}
 				const currentSearchType = page.url.searchParams.get("type");
 				const searchParams = new SvelteURLSearchParams({
 					query: encodeURIComponent(query),

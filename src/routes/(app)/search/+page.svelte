@@ -53,9 +53,13 @@
 		),
 	);
 
+	// The query being searched is the one in the url. `store.searchQuery` is the
+	// live text in the search bar, which can be ahead of it while typing.
+	let urlQuery = $derived(data?.query ? decodeURIComponent(data.query) : "");
+
 	let nextLoadParams: SearchRequest = $derived({
 		page: dataLoader.state.page + 1,
-		query: store.searchQuery,
+		query: urlQuery,
 		type: searchType,
 		preferMyList: preferMyList,
 	});
@@ -118,8 +122,8 @@
 	}
 
 	onMount(() => {
-		if (!store.searchQuery && data?.query) {
-			store.searchQuery = decodeURIComponent(data?.query);
+		if (!store.searchQuery && urlQuery) {
+			store.searchQuery = urlQuery;
 		}
 		dataLoader.runFn(PaginatedLoaderRunFnAction.Reset);
 	});
@@ -143,8 +147,12 @@
 			"searchParams:",
 			page.url.searchParams,
 		);
-		// Sync state (so back button updates search correctly)
-		store.searchQuery = data?.query ? decodeURIComponent(data?.query) : "";
+		// Sync state so back/forward buttons update the search bar correctly.
+		// Never do this for our own searches: the url has a trimmed (and maybe
+		// already outdated) query, so it would undo what the user is typing.
+		if (e.type === "popstate") {
+			store.searchQuery = urlQuery;
+		}
 		dataLoader.abortReq("navigated away");
 		dataLoader.runFn(PaginatedLoaderRunFnAction.Reset);
 	});
