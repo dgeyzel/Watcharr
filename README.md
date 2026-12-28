@@ -129,14 +129,15 @@ These override the same keys in `watcharr.json`. Use them on a host like Railway
 
 Other variables:
 
-| Variable           | Purpose                                                                                                                           |
-| ------------------ | --------------------------------------------------------------------------------------------------------------------------------- |
-| `PORT`             | Port the server listens on. Default `3080`. Hosts like Railway set it.                                                            |
-| `WATCHARR_DATA`    | Data directory. Default `./data` (`/data` in the Docker image).                                                                   |
-| `TMDB_API_BASE`    | Overrides `TMDB_API_BASE` from the config (used by the tests).                                                                    |
-| `TMDB_IMAGE_BASE`  | Overrides `TMDB_IMAGE_BASE` from the config.                                                                                      |
-| `MODE`             | `DEV` runs the API only, for use with `npm run dev`.                                                                              |
-| `WATCHARR_SKIP_UI` | In production mode, don't start the bundled UI server. The server still proxies to it on port 3000, so run `node build` yourself. |
+| Variable                   | Purpose                                                                                                                           |
+| -------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| `PORT`                     | Port the server listens on. Default `3080`. Hosts like Railway set it.                                                            |
+| `WATCHARR_DATA`            | Data directory. Default `./data` (`/data` in the Docker image).                                                                   |
+| `TMDB_API_BASE`            | Overrides `TMDB_API_BASE` from the config (used by the tests).                                                                    |
+| `TMDB_IMAGE_BASE`          | Overrides `TMDB_IMAGE_BASE` from the config.                                                                                      |
+| `MODE`                     | `DEV` runs the API only, for use with `npm run dev`.                                                                              |
+| `WATCHARR_SKIP_UI`         | In production mode, don't start the bundled UI server. The server still proxies to it on port 3000, so run `node build` yourself. |
+| `PUBLIC_SHYNET_SCRIPT_URL` | Turns on [web analytics](#web-analytics-optional). The Shynet script url. Off when not set.                                       |
 
 Variables can also be put in a `.env` file in the directory the server is started from.
 
@@ -165,6 +166,18 @@ The setup page asks for this token, so nobody who finds a fresh server first can
 3. Deploy, copy the setup token from the deploy log, and finish setup at `/setup` straight away.
 4. Find Railway's proxy address: sign in with a wrong password once, and the log line `Failed login attempt` shows the `ip`. With `TRUSTED_PROXIES` empty, that is the proxy, not you. Set `TRUSTED_PROXIES` to that address's private range (e.g. `10.0.0.0/8` or `100.64.0.0/10`) and redeploy. The same log line should now show your own public address, and sending a fake `X-Forwarded-For` header must not change it.
 5. Add your domain under the service's networking settings and set the DNS records Railway shows. Railway issues the HTTPS certificate.
+
+### Web analytics (optional)
+
+Visits can be counted with [Shynet](https://github.com/milesmcc/shynet), a self-hosted, cookie-free analytics tool. Set `PUBLIC_SHYNET_SCRIPT_URL` to the script url of your Shynet service (the `src` of the script tag shown under "Manage" in Shynet) and restart. No rebuild is needed, and the Shynet host is added to the Content-Security-Policy for you. Unset it to turn analytics off.
+
+Page changes are counted, typing in the search bar is not. The signed-in admin is never counted.
+
+To set it up on Railway:
+
+1. Add Shynet to the project from a Railway template, and sign in to it. Check that its `ALLOWED_HOSTS` is its own domain and not `*`.
+2. In Shynet, create a service. Set its origins to your site's origin (e.g. `https://example.com`), so other sites can't report visits to it.
+3. Set `PUBLIC_SHYNET_SCRIPT_URL` on the Watcharr service and redeploy.
 
 ### Upgrading from upstream Watcharr
 

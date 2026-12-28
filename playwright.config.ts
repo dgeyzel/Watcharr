@@ -32,7 +32,12 @@ export default defineConfig({
 		{
 			command: "node build",
 			url: "http://127.0.0.1:3000",
-			env: { PORT: "3000", HOST: "127.0.0.1" },
+			env: {
+				PORT: "3000",
+				HOST: "127.0.0.1",
+				// Never reached, e2e/analytics.spec.ts answers for it.
+				PUBLIC_SHYNET_SCRIPT_URL: "https://shynet.test/ingress/e2e/script.js",
+			},
 			reuseExistingServer: false,
 		},
 		{

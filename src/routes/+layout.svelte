@@ -1,6 +1,9 @@
 <script lang="ts">
 	import Footer from "@/lib/Footer.svelte";
 	import Notifications from "@/lib/Notifications.svelte";
+	import { afterNavigate } from "$app/navigation";
+	import { env } from "$env/dynamic/public";
+	import { trackPageView } from "@/lib/util/analytics";
 	import { onMount } from "svelte";
 	import { pwaInfo } from "virtual:pwa-info";
 
@@ -17,6 +20,13 @@
 			t.style.left = "0";
 		}
 	}
+
+	afterNavigate(({ from, to, type }) => {
+		// Not for query only changes, such as typing in search.
+		if (type === "enter" || from?.url.pathname !== to?.url.pathname) {
+			trackPageView(env.PUBLIC_SHYNET_SCRIPT_URL);
+		}
+	});
 
 	onMount(() => {
 		window.addEventListener("resize", resetTooltipPos);

@@ -36,6 +36,7 @@ const config = {
 		// hash) for its own inline scripts, so no other script can run.
 		// Styles need 'unsafe-inline': Svelte transitions and style
 		// attributes are inline.
+		// src/hooks.server.ts adds the web analytics host at runtime.
 		csp: {
 			mode: "auto",
 			directives: {

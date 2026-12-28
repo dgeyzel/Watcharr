@@ -25,8 +25,11 @@ test.describe("content security policy", () => {
 		const h = res!.headers();
 		expect(h["content-security-policy"]).toContain("script-src 'self'");
 		expect(h["content-security-policy"]).toContain("frame-ancestors 'none'");
-		// The :3080 exception is for the dev server only.
-		expect(h["content-security-policy"]).toContain("connect-src 'self';");
+		// The :3080 exception is for the dev server only. The other host
+		// is the web analytics one (PUBLIC_SHYNET_SCRIPT_URL).
+		expect(h["content-security-policy"]).toContain(
+			"connect-src 'self' https://shynet.test;",
+		);
 		expect(h["x-frame-options"]).toBe("DENY");
 		expect(h["x-content-type-options"]).toBe("nosniff");
 		expect(h["strict-transport-security"]).toContain("max-age=");
