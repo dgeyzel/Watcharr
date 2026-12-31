@@ -224,7 +224,7 @@
 								name={w.name}
 								path={w.extPosterPath}
 							/>
-						{:else if w.type === MediaTypeE.tmdbMovie || w.type === MediaTypeE.tmdbShow}
+						{:else if w.type === MediaTypeE.tmdbMovie || w.type === MediaTypeE.tmdbShow || w.type === MediaTypeE.youtubeChannel}
 							<Poster
 								media={w}
 								bind:watched={dataLoader.state.data[i].watched}
@@ -274,15 +274,12 @@
 {#if addByUrlOpen && store.isAdmin}
 	<FixImportModal
 		title="Add by URL"
+		desc="Paste a TMDB, IMDb, Letterboxd, Rotten Tomatoes or YouTube channel link."
 		confirmText="Open"
 		onConfirm={(c) => {
 			addByUrlOpen = false;
 			// The title page is where it gets a status (added) and a tier.
-			goto(
-				c.mediaType === "tv"
-					? resolve(`/tv/${c.tmdbId}`)
-					: resolve(`/movie/${c.tmdbId}`),
-			);
+			goto(resolve(`/${c.mediaType}/${c.youtubeId || c.tmdbId}`));
 		}}
 		onClose={() => (addByUrlOpen = false)}
 	/>

@@ -7,4 +7,6 @@ type SupportedMedia string
 const (
 	SupportedMediaMovie SupportedMedia = "movie"
 	SupportedMediaShow  SupportedMedia = "tv"
+	// YouTube channel
+	SupportedMediaYouTube SupportedMedia = "youtube"
 )

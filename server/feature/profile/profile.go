@@ -13,6 +13,7 @@ type Profile struct {
 	Joined               time.Time `json:"joined"`
 	ShowsWatched         int32     `json:"showsWatched"`
 	MoviesWatched        int32     `json:"moviesWatched"`
+	ChannelsWatched      int32     `json:"channelsWatched"`
 	MoviesWatchedRuntime uint32    `json:"moviesWatchedRuntime"`
 	ShowsWatchedRuntime  uint32    `json:"showsWatchedRuntime"`
 }
@@ -64,6 +65,7 @@ func (s *Service) getProfile(userId uint) (Profile, error) {
 	var (
 		showsWatched         int32
 		moviesWatched        int32
+		channelsWatched      int32
 		moviesWatchedRuntime uint32
 		showsWatchedRuntime  uint32
 	)
@@ -99,6 +101,8 @@ func (s *Service) getProfile(userId uint) (Profile, error) {
 			case entity.MOVIE:
 				moviesWatched++
 				moviesWatchedRuntime += c.Runtime
+			case entity.YOUTUBE:
+				channelsWatched++
 			}
 		}
 	}
@@ -106,6 +110,7 @@ func (s *Service) getProfile(userId uint) (Profile, error) {
 		Joined:               user.CreatedAt,
 		ShowsWatched:         showsWatched,
 		MoviesWatched:        moviesWatched,
+		ChannelsWatched:      channelsWatched,
 		MoviesWatchedRuntime: moviesWatchedRuntime,
 		ShowsWatchedRuntime:  showsWatchedRuntime,
 	}

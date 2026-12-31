@@ -8,6 +8,7 @@ import (
 	"github.com/sbondCo/Watcharr/domain"
 	"github.com/sbondCo/Watcharr/feature/auth/authmiddleware"
 	"github.com/sbondCo/Watcharr/feature/resolve"
+	"github.com/sbondCo/Watcharr/media/youtube"
 	"github.com/sbondCo/Watcharr/router"
 )
 
@@ -32,7 +33,7 @@ func (r *Router) AddRoutes() {
 
 	imprt.POST("", r.ImportContent)
 	imprt.POST("/trakt", r.ImportTrakt)
-	// Resolve a pasted TMDB/IMDb/Letterboxd/Rotten Tomatoes url to TMDB
+	// Resolve a pasted TMDB/IMDb/Letterboxd/Rotten Tomatoes/YouTube url to
 	// candidates (to fix failed imports, or add a title by url).
 	imprt.POST("/resolve", r.Resolve)
 }
@@ -71,7 +72,7 @@ func (r *Router) ImportTrakt(c *gin.Context) {
 	c.AbortWithStatusJSON(http.StatusBadRequest, router.ErrorResponse{Error: err.Error()})
 }
 
-// Resolve a pasted url to TMDB candidates. Nothing is imported here, the
+// Resolve a pasted url to candidates. Nothing is imported here, the
 // client imports the candidate the admin confirms.
 func (r *Router) Resolve(c *gin.Context) {
 	var req resolve.Request
@@ -85,9 +86,9 @@ func (r *Router) Resolve(c *gin.Context) {
 		switch {
 		case errors.Is(err, resolve.ErrUnsupportedURL):
 			status = http.StatusBadRequest
-		case errors.Is(err, resolve.ErrFetchBlocked):
+		case errors.Is(err, resolve.ErrFetchBlocked), errors.Is(err, youtube.ErrUnreadable):
 			status = http.StatusUnprocessableEntity
-		case errors.Is(err, resolve.ErrNoMatch):
+		case errors.Is(err, resolve.ErrNoMatch), errors.Is(err, youtube.ErrNotFound):
 			status = http.StatusNotFound
 		}
 		c.JSON(status, router.ErrorResponse{Error: err.Error()})

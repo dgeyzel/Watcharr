@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<feed xmlns:yt="http://www.youtube.com/xml/schemas/2015" xmlns:media="http://search.yahoo.com/mrss/" xmlns="http://www.w3.org/2005/Atom">
+ <yt:channelId>backwoods_test_channel</yt:channelId>
+ <title>Backwoods Test</title>
+ <published>2011-11-12T10:42:53+00:00</published>
+ <entry>
+  <yt:videoId>videoNewest</yt:videoId>
+  <title>Newest video</title>
+  <published>2026-11-27T15:59:48+00:00</published>
+  <updated>2026-12-23T03:21:12+00:00</updated>
+  <media:group><media:title>Newest video</media:title></media:group>
+ </entry>
+ <entry>
+  <yt:videoId>videoOlder1</yt:videoId>
+  <title>Older video</title>
+  <published>2026-10-01T12:00:00+00:00</published>
+ </entry>
+</feed>

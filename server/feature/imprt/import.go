@@ -96,6 +96,13 @@ func (s *Service) ImportContent(
 		// Unsupported types will continue to below...
 	}
 
+	if ar.YouTubeID != "" && ar.Type == domain.ImportContentTypeYouTube {
+		return s.SuccessfulImport(userId, &ar, domain.SuccessfulImportProps{
+			YouTubeID:   ar.YouTubeID,
+			ContentType: util.SupportedMediaYouTube,
+		}), nil
+	}
+
 	// If imdb id passed, attempt to get content with it
 	if ar.ImdbID != "" && (ar.Type == domain.ImportContentTypeMovie ||
 		ar.Type == domain.ImportContentTypeShow ||
@@ -148,6 +155,8 @@ func (s *Service) SuccessfulImport(
 	switch props.ContentType {
 	case util.SupportedMediaMovie, util.SupportedMediaShow:
 		wAddReq.TMDBID = props.TmdbID
+	case util.SupportedMediaYouTube:
+		wAddReq.YouTubeID = props.YouTubeID
 	default:
 		slog.Error("successfulImport: Invalid contentType provided!",
 			"content_type", props.ContentType)

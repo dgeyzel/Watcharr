@@ -2,12 +2,14 @@ package search
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"strings"
 	"time"
 
 	"github.com/sbondCo/Watcharr/domain"
 	"github.com/sbondCo/Watcharr/feature/resolve"
+	"github.com/sbondCo/Watcharr/media/youtube"
 )
 
 // Perform "special"  direct search if possible using search query.
@@ -172,4 +174,26 @@ func (s *Service) searchByResolvedURL(query string, resp *domain.SearchResponse)
 	resp.TotalPages = 1
 	resp.TotalResults = int64(len(resp.Results))
 	return len(resp.Results) > 0
+}
+
+// searchYouTubeChannel handles YouTube channel urls (or just an @handle). It
+// reports if the query was one, in which case searching TMDB for it makes no
+// sense, so problems are returned instead of falling back to that.
+func (s *Service) searchYouTubeChannel(query string, resp *domain.SearchResponse) (bool, error) {
+	p, err := resolve.ParseURL(query)
+	if err != nil || p.Source != resolve.SourceYouTube {
+		return false, nil
+	}
+	resp.Page = 1
+	resp.TotalPages = 1
+	ch, err := s.youtube.Channel(context.Background(), p.Slug)
+	if err != nil {
+		if errors.Is(err, youtube.ErrNotFound) {
+			return true, nil // No results.
+		}
+		return true, err
+	}
+	resp.Results = []domain.Media{ch.AsMedia()}
+	resp.TotalResults = 1
+	return true, nil
 }

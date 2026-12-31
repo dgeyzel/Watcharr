@@ -1,7 +1,7 @@
 import { asAdmin, expect, newVisitorPage, test } from "./fixtures";
 
-// Seeded (server/cmd/seed) tiers: Breaking Bad S, Fight Club A, Game of
-// Thrones C (watching), Pulp Fiction watching and not rated, Forrest Gump and
+// Seeded (server/cmd/seed) tiers: Breaking Bad S, Fight Club A, Backwoods Test
+// (YouTube channel) B, Game of Thrones C (watching), Pulp Fiction watching and not rated, Forrest Gump and
 // Stranger Things planned. Hidden/admin only titles also have tiers that
 // visitors must never see.
 
@@ -64,6 +64,7 @@ test.describe("tiers for visitors", () => {
 		expect(order).toEqual([
 			"Breaking Bad",
 			"Fight Club",
+			"Backwoods Test",
 			"Game of Thrones",
 			"Pulp Fiction",
 			"Forrest Gump",
@@ -82,6 +83,7 @@ test.describe("tiers for visitors", () => {
 			),
 		).toEqual([
 			"Game of Thrones",
+			"Backwoods Test",
 			"Fight Club",
 			"Breaking Bad",
 			"Pulp Fiction",
@@ -102,7 +104,7 @@ test.describe("tiers for visitors", () => {
 		await page
 			.getByRole("button", { name: "Watched but not yet rated" })
 			.click();
-		await expect(titles).toHaveCount(6);
+		await expect(titles).toHaveCount(7);
 	});
 });
 
@@ -113,9 +115,10 @@ test.describe("public stats", () => {
 		await expect(page).toHaveURL(/\/stats$/);
 		const tile = (name: string) =>
 			page.locator("a").filter({ has: page.getByText(name, { exact: true }) });
-		await expect(tile("Titles")).toContainText("6");
+		await expect(tile("Titles")).toContainText("7");
 		await expect(tile("Movies")).toContainText("3");
 		await expect(tile("Shows")).toContainText("3");
+		await expect(tile("Channels")).toContainText("1");
 		await expect(tile("Planned")).toContainText("2");
 
 		const tiers = page.getByRole("table", { name: "Tiers" });
@@ -125,7 +128,7 @@ test.describe("public stats", () => {
 			});
 		await expect(row("S")).toContainText("1");
 		await expect(row("A")).toContainText("1");
-		await expect(row("B")).toContainText("0");
+		await expect(row("B")).toContainText("1");
 		await expect(row("C")).toContainText("1");
 		await expect(row("Watched but not yet rated")).toContainText("1");
 

@@ -27,9 +27,10 @@ type StatsResponse struct {
 }
 
 type StatsTotals struct {
-	Titles int `json:"titles"`
-	Movies int `json:"movies"`
-	Shows  int `json:"shows"`
+	Titles   int `json:"titles"`
+	Movies   int `json:"movies"`
+	Shows    int `json:"shows"`
+	Channels int `json:"channels"`
 }
 
 type StatsByStatus struct {
@@ -111,10 +112,13 @@ func (s *Service) GetStats() (StatsResponse, error) {
 			continue
 		}
 		resp.Totals.Titles++
-		if w.Content.Type == entity.MOVIE {
+		switch w.Content.Type {
+		case entity.MOVIE:
 			resp.Totals.Movies++
-		} else {
+		case entity.SHOW:
 			resp.Totals.Shows++
+		case entity.YOUTUBE:
+			resp.Totals.Channels++
 		}
 
 		switch w.Status {
@@ -134,7 +138,8 @@ func (s *Service) GetStats() (StatsResponse, error) {
 			resp.AddedPerMonth[idx].Count++
 		}
 
-		if rd := w.Content.ReleaseDate; rd != nil && rd.Year() > 1 {
+		// When a channel was created isn't a release.
+		if rd := w.Content.ReleaseDate; w.Content.Type != entity.YOUTUBE && rd != nil && rd.Year() > 1 {
 			decades[rd.Year()/10*10]++
 		}
 

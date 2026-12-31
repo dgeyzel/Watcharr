@@ -16,6 +16,7 @@ import (
 	"github.com/sbondCo/Watcharr/config"
 	"github.com/sbondCo/Watcharr/database/entity"
 	"github.com/sbondCo/Watcharr/media/tmdb"
+	"github.com/sbondCo/Watcharr/media/youtube"
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 )
@@ -89,14 +90,16 @@ func download(url string, outf string, force bool) (err error) {
 }
 
 type Service struct {
-	db   *gorm.DB
-	tmdb *tmdb.TMDB
+	db      *gorm.DB
+	tmdb    *tmdb.TMDB
+	youtube *youtube.Client
 }
 
-func NewService(db *gorm.DB, tmdb *tmdb.TMDB) *Service {
+func NewService(db *gorm.DB, tmdb *tmdb.TMDB, youtube *youtube.Client) *Service {
 	return &Service{
 		db,
 		tmdb,
+		youtube,
 	}
 }
 

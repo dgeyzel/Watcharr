@@ -38,7 +38,14 @@ test.describe("content security policy", () => {
 
 	test("visitor pages have no violations", async ({ page }) => {
 		const violations = collectViolations(page);
-		for (const path of ["/", "/movie/550", "/tv/1396", "/stats", "/admin"]) {
+		for (const path of [
+			"/",
+			"/movie/550",
+			"/tv/1396",
+			"/youtube/UCbackwoods_test_channel",
+			"/stats",
+			"/admin",
+		]) {
 			await visit(page, path);
 		}
 		expect(violations).toEqual([]);

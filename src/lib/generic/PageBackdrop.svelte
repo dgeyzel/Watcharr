@@ -1,18 +1,22 @@
 <script lang="ts">
 	interface Props {
 		src: string;
+		/** For images that are too small to be a backdrop as they are. */
+		blur?: boolean;
 	}
 
-	let { src }: Props = $props();
+	let { src, blur = false }: Props = $props();
 
 	let backdropLoaded = $state(false);
 </script>
 
 <div class="backdrop">
 	<img
+		referrerpolicy="no-referrer"
 		{src}
 		alt=""
 		class:loaded={backdropLoaded}
+		class:blur
 		onload={() => (backdropLoaded = true)}
 	/>
 	<div class="mask"></div>
@@ -46,6 +50,10 @@
 			width: $w;
 			height: $h;
 			object-fit: cover;
+
+			&.blur {
+				filter: blur(40px) brightness(0.8);
+			}
 
 			&.loaded {
 				opacity: 1;

@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/sbondCo/Watcharr/media/tmdb"
+	"github.com/sbondCo/Watcharr/media/youtube"
 	"github.com/sbondCo/Watcharr/util/safefetch"
 )
 
@@ -22,11 +23,14 @@ var (
 const maxCandidates = 5
 
 type Candidate struct {
+	// 0 for YouTube channels.
 	TmdbID     int    `json:"tmdbId"`
 	MediaType  string `json:"mediaType"`
 	Title      string `json:"title"`
 	Year       int    `json:"year"`
 	PosterPath string `json:"posterPath"`
+	// Only for YouTube channels.
+	YouTubeID string `json:"youtubeId,omitempty"`
 }
 
 type Request struct {
@@ -42,6 +46,11 @@ type Response struct {
 	Candidates []Candidate `json:"candidates"`
 }
 
+// YouTube is the part of the YouTube client the resolver uses.
+type YouTube interface {
+	Channel(ctx context.Context, path string) (youtube.Channel, error)
+}
+
 // TMDB is the part of the TMDB client the resolver uses.
 type TMDB interface {
 	MovieDetails(o tmdb.MovieDetailsOptions) (tmdb.MovieDetails, error)
@@ -52,12 +61,13 @@ type TMDB interface {
 }
 
 type Resolver struct {
-	tmdb  TMDB
-	fetch *safefetch.Fetcher
+	tmdb    TMDB
+	youtube YouTube
+	fetch   *safefetch.Fetcher
 }
 
-func New(t TMDB, fetch *safefetch.Fetcher) *Resolver {
-	return &Resolver{tmdb: t, fetch: fetch}
+func New(t TMDB, yt YouTube, fetch *safefetch.Fetcher) *Resolver {
+	return &Resolver{tmdb: t, youtube: yt, fetch: fetch}
 }
 
 func (r *Resolver) Resolve(ctx context.Context, req Request) (Response, error) {
@@ -77,6 +87,8 @@ func (r *Resolver) Resolve(ctx context.Context, req Request) (Response, error) {
 		cands, err = r.byLetterboxdPage(ctx, "https://boxd.it/"+p.Slug)
 	case SourceRottenTomatoes:
 		cands, err = r.byRottenTomatoes(ctx, p)
+	case SourceYouTube:
+		cands, err = r.byYouTube(ctx, p.Slug)
 	default:
 		return Response{}, ErrUnsupportedURL
 	}
@@ -210,4 +222,16 @@ func (r *Resolver) searchCandidates(mediaType string, ty TitleYear) ([]Candidate
 		cands = cands[:maxCandidates]
 	}
 	return cands, nil
+}
+
+func (r *Resolver) byYouTube(ctx context.Context, path string) ([]Candidate, error) {
+	ch, err := r.youtube.Channel(ctx, path)
+	if err != nil {
+		return nil, err
+	}
+	c := Candidate{YouTubeID: ch.ID, MediaType: "youtube", Title: ch.Title, PosterPath: ch.AvatarURL}
+	if !ch.Created.IsZero() {
+		c.Year = ch.Created.Year()
+	}
+	return []Candidate{c}, nil
 }

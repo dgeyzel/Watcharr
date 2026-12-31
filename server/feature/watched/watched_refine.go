@@ -29,6 +29,9 @@ func refineFilterType(db *gorm.DB, ft []util.SupportedMedia) {
 		case util.SupportedMediaShow:
 			qstr = append(qstr, "Content.type = ?")
 			astr = append(astr, "tv")
+		case util.SupportedMediaYouTube:
+			qstr = append(qstr, "Content.type = ?")
+			astr = append(astr, "youtube")
 		}
 	}
 	q := strings.Join(qstr, " OR ")

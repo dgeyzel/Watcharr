@@ -11,6 +11,8 @@ type ContentType string
 const (
 	MOVIE ContentType = "movie"
 	SHOW  ContentType = "tv"
+	// YouTube channel
+	YOUTUBE ContentType = "youtube"
 	// Show episode
 	SHOW_EPISODE ContentType = "tv_episode"
 )
@@ -36,6 +38,9 @@ type Content struct {
 	Genres           string `json:"genres"`
 	NumberOfEpisodes uint32 `json:"numberOfEpisodes"`
 	NumberOfSeasons  uint32 `json:"numberOfSeasons"`
+	// Channel id ("UC..."), only for YouTube channels. Their TmdbID is a number
+	// derived from this (see YouTubeContentID).
+	YoutubeID string `json:"youtubeId,omitempty"`
 }
 
 // NOTE: Can return empty string, so use only when we know that a valid option
@@ -49,6 +54,8 @@ func (c *Content) GetTypeSupportedMedia() util.SupportedMedia {
 		return util.SupportedMediaMovie
 	case SHOW:
 		return util.SupportedMediaShow
+	case YOUTUBE:
+		return util.SupportedMediaYouTube
 	}
 	return ""
 }

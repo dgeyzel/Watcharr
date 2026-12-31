@@ -49,12 +49,16 @@ const config = {
 					"blob:",
 					"https://image.tmdb.org",
 					"https://www.themoviedb.org",
+					// YouTube channel avatars and banners, video thumbnails.
+					"https://yt3.googleusercontent.com",
+					"https://yt3.ggpht.com",
+					"https://i.ytimg.com",
 				],
 				"font-src": ["self"],
 				// Any host on :3080, so the dev UI also works when opened by
 				// LAN address (e.g. from a phone).
 				"connect-src": isDevServer ? ["self", "http://*:3080"] : ["self"],
-				// Trailers.
+				// Trailers and YouTube channel videos.
 				"frame-src": ["https://www.youtube-nocookie.com"],
 				"object-src": ["none"],
 				"base-uri": ["self"],

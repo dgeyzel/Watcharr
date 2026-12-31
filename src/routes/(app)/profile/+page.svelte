@@ -155,6 +155,7 @@
 				<Stat name="Joined" value={formatDate(new Date(profile.joined))} />
 				<Stat name="Movies Watched" value={profile.moviesWatched} large />
 				<Stat name="Shows Watched" value={profile.showsWatched} large />
+				<Stat name="Channels Watched" value={profile.channelsWatched} large />
 				<Stat
 					name="Watching Movies"
 					value={toFormattedTimeLong(profile.moviesWatchedRuntime)}

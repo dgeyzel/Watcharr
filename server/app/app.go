@@ -35,6 +35,7 @@ import (
 	"github.com/sbondCo/Watcharr/feature/watched/episode"
 	"github.com/sbondCo/Watcharr/feature/watched/season"
 	"github.com/sbondCo/Watcharr/media/tmdb"
+	"github.com/sbondCo/Watcharr/media/youtube"
 	"github.com/sbondCo/Watcharr/router"
 	"github.com/sbondCo/Watcharr/util/safefetch"
 	"gorm.io/gorm"
@@ -44,8 +45,8 @@ type Options struct {
 	// If set, requests that match no route (and are not under /api) are
 	// reverse proxied to the UI server at this host:port.
 	UIProxyHost string
-	// Transport for fetching pages when resolving pasted urls (nil = real
-	// network). Tests pass a fake one.
+	// Transport for fetching pages when resolving pasted urls, and for YouTube
+	// (nil = real network). Tests pass a fake one.
 	FetchTransport http.RoundTripper
 	// Allow cross origin requests, for dev mode only (the UI runs on its
 	// own port there).
@@ -83,7 +84,9 @@ func NewEngine(db *gorm.DB, cfg *config.ServerConfig, opts Options) *gin.Engine 
 
 	tmdbService := tmdb.NewTMDB(cfg.TMDB_KEY, cfg.TMDBAPIBase(), cfg.TMDBImageBase())
 
-	contentService := content.NewService(db, tmdbService)
+	youtubeClient := youtube.New(opts.FetchTransport)
+
+	contentService := content.NewService(db, tmdbService, youtubeClient)
 	tmdbService.AddContentProvider(contentService)
 	authService := auth.NewService(db, cfg)
 	activityService := activity.NewService(db)
@@ -103,8 +106,8 @@ func NewEngine(db *gorm.DB, cfg *config.ServerConfig, opts Options) *gin.Engine 
 		userService)
 	profileService := profile.NewService(db)
 	tagService := tag.NewService(db, watchedService)
-	resolver := resolve.New(tmdbService, safefetch.New(resolve.FetchDomains, opts.FetchTransport))
-	searchService := search.NewService(db, br.Cfg, tmdbService, watchedService, resolver)
+	resolver := resolve.New(tmdbService, youtubeClient, safefetch.New(resolve.FetchDomains, opts.FetchTransport))
+	searchService := search.NewService(db, br.Cfg, tmdbService, youtubeClient, watchedService, resolver)
 	discoverService := discover.NewService(db, br.Cfg, tmdbService)
 	importService := imprt.NewService(
 		db,
@@ -133,7 +136,7 @@ func NewEngine(db *gorm.DB, cfg *config.ServerConfig, opts Options) *gin.Engine 
 	search.NewRouter(br, searchService, watchedService).AddRoutes()
 	discover.NewRouter(br, discoverService, watchedService).AddRoutes()
 	img.NewRouter(br).AddRoutes()
-	public.NewRouter(br, public.NewService(db, cfg, tmdbService)).AddRoutes()
+	public.NewRouter(br, public.NewService(db, cfg, tmdbService, contentService)).AddRoutes()
 
 	// Only add setup routes if there are no users found in db.
 	var userCount int64

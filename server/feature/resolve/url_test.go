@@ -35,6 +35,15 @@ func TestParseURL(t *testing.T) {
 		// boxd.it short links (case sensitive codes).
 		{"https://boxd.it/29Kg", ParsedURL{SourceLetterboxdLink, "", "", "29Kg"}},
 		{"boxd.it/29Kg", ParsedURL{SourceLetterboxdLink, "", "", "29Kg"}},
+		// YouTube channels (handles in any script, case sensitive ids, tabs).
+		{"https://www.youtube.com/@hushchi", ParsedURL{SourceYouTube, "", "", "@hushchi"}},
+		{"youtube.com/@hushchi/videos?view=0", ParsedURL{SourceYouTube, "", "", "@hushchi"}},
+		{"https://m.youtube.com/@Some.Name-1_x", ParsedURL{SourceYouTube, "", "", "@Some.Name-1_x"}},
+		{"https://www.youtube.com/@%D0%A5%D0%B0%D1%89%D1%96", ParsedURL{SourceYouTube, "", "", "@Хащі"}},
+		{"https://www.youtube.com/channel/UCIxAwgoXmEGr2ML72c3QxGA", ParsedURL{SourceYouTube, "", "", "channel/UCIxAwgoXmEGr2ML72c3QxGA"}},
+		{"https://www.youtube.com/c/mkbhd/about", ParsedURL{SourceYouTube, "", "", "c/mkbhd"}},
+		{"https://www.youtube.com/user/marquesbrownlee", ParsedURL{SourceYouTube, "", "", "user/marquesbrownlee"}},
+		{" @hushchi ", ParsedURL{SourceYouTube, "", "", "@hushchi"}},
 		// Rotten Tomatoes.
 		{"https://www.rottentomatoes.com/m/the_thing", ParsedURL{SourceRottenTomatoes, "movie", "", "the_thing"}},
 		{"https://www.rottentomatoes.com/m/the_thing_1982/", ParsedURL{SourceRottenTomatoes, "movie", "", "the_thing_1982"}},
@@ -70,6 +79,13 @@ func TestParseURLRejects(t *testing.T) {
 		"https://boxd.it/",
 		"https://boxd.it/a/b",
 		"https://www.rottentomatoes.com/celebrity/brad_pitt",
+		"https://www.youtube.com/",
+		"https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+		"https://www.youtube.com/channel/..",
+		"https://www.youtube.com/channel/UCshort",
+		"https://notyoutube.com/@hushchi",
+		"https://youtube.com.evil.net/@hushchi",
+		"@two words",
 		// Other schemes and userinfo.
 		"ftp://imdb.com/title/tt0137523/",
 		"javascript:alert(1)",

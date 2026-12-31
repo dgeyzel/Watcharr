@@ -16,6 +16,7 @@ import (
 
 type ContentProvider interface {
 	GetOrCacheContent(contentType entity.ContentType, tmdbId int) (entity.Content, error)
+	GetOrCacheChannel(channelID string) (entity.Content, error)
 }
 
 type UserProvider interface {
@@ -195,6 +196,8 @@ func (s *Service) GetWatchedItemBySupportedMediaId(userId uint, id uint, t util.
 		return s.GetWatchedItemByTmdbId(userId, id, entity.MOVIE)
 	case util.SupportedMediaShow:
 		return s.GetWatchedItemByTmdbId(userId, id, entity.SHOW)
+	case util.SupportedMediaYouTube:
+		return s.GetWatchedItemByTmdbId(userId, id, entity.YOUTUBE)
 	}
 	slog.Error("GetWatchedItemBySupportedMediaId: Unsupported supportedmedia type",
 		"type", t)
@@ -212,6 +215,8 @@ func (s *Service) GetWatchedItemsBySupportedMediaIds(userId uint, c []addedtocon
 			tmdbIds = append(tmdbIds, []any{v.Id, entity.MOVIE})
 		case util.SupportedMediaShow:
 			tmdbIds = append(tmdbIds, []any{v.Id, entity.SHOW})
+		case util.SupportedMediaYouTube:
+			tmdbIds = append(tmdbIds, []any{v.Id, entity.YOUTUBE})
 		}
 	}
 	// Now call each function relating to an overarching type.
@@ -272,6 +277,15 @@ func (s *Service) AddWatched(
 			return entity.Watched{}, errors.New("failed to find content id")
 		}
 		// Add content to watched entry
+		watched.ContentID = &content.ID
+	case "youtube":
+		if ar.YouTubeID == "" {
+			return entity.Watched{}, errors.New("missing youtube channel id")
+		}
+		content, err := s.cp.GetOrCacheChannel(ar.YouTubeID)
+		if err != nil {
+			return entity.Watched{}, err
+		}
 		watched.ContentID = &content.ID
 	default:
 		return entity.Watched{}, errors.New("invalid content type provided")

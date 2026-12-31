@@ -1,6 +1,7 @@
 package content
 
 import (
+	"errors"
 	"log/slog"
 	"net/http"
 	"strconv"
@@ -13,6 +14,7 @@ import (
 	"github.com/sbondCo/Watcharr/feature/auth/authmiddleware"
 	"github.com/sbondCo/Watcharr/feature/watched/addedtocontent"
 	"github.com/sbondCo/Watcharr/media/tmdb"
+	"github.com/sbondCo/Watcharr/media/youtube"
 	"github.com/sbondCo/Watcharr/router"
 	"github.com/sbondCo/Watcharr/util"
 )
@@ -62,6 +64,8 @@ func (r *Router) AddRoutes() {
 	// Get season details
 	// Supports `watchedId` query parameter for saving the requested season as `LastViewedSeason`.
 	content.GET("/tv/:id/season/:num", r.GetSeasonDetails)
+	// Get YouTube channel details
+	content.GET("/youtube/:id", r.GetYouTubeDetails)
 	// Get person details
 	content.GET("/person/:id", cache.CachePage(r.br.MemStore, exp, r.GetPerson))
 	// Get person credits
@@ -278,4 +282,28 @@ func (r *Router) GetRegions(c *gin.Context) {
 		return
 	}
 	c.JSON(http.StatusOK, re)
+}
+
+func (r *Router) GetYouTubeDetails(c *gin.Context) {
+	userId := c.MustGet("userId").(uint)
+	media, err := r.cs.ChannelDetails(c.Request.Context(), c.Param("id"))
+	if err != nil {
+		status := http.StatusBadGateway
+		if errors.Is(err, youtube.ErrNotFound) {
+			status = http.StatusNotFound
+		}
+		c.JSON(status, router.ErrorResponse{Error: err.Error()})
+		return
+	}
+	if err := addedtocontent.Add(r.wp, userId, media, func(w *entity.Watched) {
+		media.Watched = domain.NewWatchedDtoForContentPage(w)
+	}); err != nil {
+		slog.Error("GetYouTubeDetails: Failed to add watched to content!", "error", err)
+		c.JSON(
+			http.StatusInternalServerError,
+			router.ErrorResponse{Error: "failed to add watched data to response"},
+		)
+		return
+	}
+	c.JSON(http.StatusOK, media)
 }

@@ -51,6 +51,12 @@
 		>
 			MOVIE
 		</button>
+		<button
+			class:active={store.activeFilters.type.includes("youtube")}
+			onclick={() => filterClicked("type", "youtube")}
+		>
+			YOUTUBE
+		</button>
 	</div>
 	<h4 class="norm sm-caps">status</h4>
 	<button

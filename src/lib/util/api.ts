@@ -57,9 +57,9 @@ export interface UpdateWatchedOptions extends Omit<
 	"removeThoughts"
 > {
 	/**
-	 * TMDB ID.
+	 * TMDB ID, or channel id for YouTube channels.
 	 */
-	contentId: number;
+	contentId: number | string;
 	contentType: SupportedMedia;
 }
 
@@ -163,7 +163,9 @@ export async function updateWatched(
 			rating: opts.rating,
 		};
 		if (opts.contentType === "movie" || opts.contentType === "tv") {
-			reqBody.tmdbId = opts.contentId;
+			reqBody.tmdbId = Number(opts.contentId);
+		} else if (opts.contentType === "youtube") {
+			reqBody.youtubeId = String(opts.contentId);
 		} else {
 			throw "invalid contentType";
 		}

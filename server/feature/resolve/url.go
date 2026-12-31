@@ -1,5 +1,6 @@
 // Package resolve turns a pasted TMDB, IMDb, Letterboxd or Rotten Tomatoes
-// url into TMDB candidates (for fixing failed imports and adding by url).
+// url into TMDB candidates, and a YouTube url into a channel (for fixing failed
+// imports and adding by url).
 package resolve
 
 import (
@@ -8,6 +9,7 @@ import (
 	"regexp"
 	"strings"
 
+	"github.com/sbondCo/Watcharr/database/entity"
 	"github.com/sbondCo/Watcharr/util"
 )
 
@@ -19,6 +21,7 @@ const (
 	SourceLetterboxd     Source = "letterboxd"
 	SourceLetterboxdLink Source = "boxd"
 	SourceRottenTomatoes Source = "rottentomatoes"
+	SourceYouTube        Source = "youtube"
 )
 
 // Domains each source may be on (exact domain or a real subdomain).
@@ -28,16 +31,18 @@ var sourceDomains = map[Source]string{
 	SourceLetterboxd:     "letterboxd.com",
 	SourceLetterboxdLink: "boxd.it",
 	SourceRottenTomatoes: "rottentomatoes.com",
+	SourceYouTube:        "youtube.com",
 }
 
-// FetchDomains are the only sites we ever fetch pages from.
+// FetchDomains are the only sites we fetch pages from here (YouTube has its
+// own client, see media/youtube).
 var FetchDomains = []string{
 	sourceDomains[SourceLetterboxd],
 	sourceDomains[SourceLetterboxdLink],
 	sourceDomains[SourceRottenTomatoes],
 }
 
-var ErrUnsupportedURL = errors.New("unsupported url, paste a TMDB, IMDb, Letterboxd or Rotten Tomatoes link")
+var ErrUnsupportedURL = errors.New("unsupported url, paste a TMDB, IMDb, Letterboxd, Rotten Tomatoes or YouTube channel link")
 
 // ParsedURL is a classified url.
 type ParsedURL struct {
@@ -46,7 +51,8 @@ type ParsedURL struct {
 	MediaType string
 	// TMDB numeric id or IMDb tt id.
 	ID string
-	// Letterboxd film slug, Rotten Tomatoes slug or boxd.it code.
+	// Letterboxd film slug, Rotten Tomatoes slug, boxd.it code or the path of
+	// a YouTube channel ("@handle", "channel/UC...").
 	Slug string
 }
 
@@ -54,14 +60,20 @@ var (
 	imdbID     = regexp.MustCompile(`^tt\d{5,10}$`)
 	tmdbIDPart = regexp.MustCompile(`^(\d+)(-.*)?$`)
 	slugPart   = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_-]*$`)
+	// YouTube handles can be in most scripts.
+	ytHandle = regexp.MustCompile(`^@[\p{L}\p{M}\p{N}_.·-]{1,100}$`)
+	ytName   = regexp.MustCompile(`^[\p{L}\p{M}\p{N}_.-]{1,100}$`)
 )
 
 // ParseURL classifies a pasted url. A missing scheme is allowed
-// ("imdb.com/title/tt0137523").
+// ("imdb.com/title/tt0137523"), and so is just a YouTube handle ("@handle").
 func ParseURL(raw string) (ParsedURL, error) {
 	raw = strings.TrimSpace(raw)
 	if raw == "" {
 		return ParsedURL{}, ErrUnsupportedURL
+	}
+	if ytHandle.MatchString(raw) {
+		return ParsedURL{Source: SourceYouTube, Slug: raw}, nil
 	}
 	if !strings.Contains(raw, "://") {
 		raw = "https://" + raw
@@ -93,6 +105,8 @@ func ParseURL(raw string) (ParsedURL, error) {
 			p, ok = parseBoxd(segs)
 		case SourceRottenTomatoes:
 			p, ok = parseRT(segs)
+		case SourceYouTube:
+			p, ok = parseYouTube(segs)
 		}
 		if !ok {
 			return ParsedURL{}, ErrUnsupportedURL
@@ -162,6 +176,31 @@ func parseRT(segs []string) (ParsedURL, bool) {
 		return ParsedURL{MediaType: "movie", Slug: strings.ToLower(segs[1])}, true
 	case "tv":
 		return ParsedURL{MediaType: "tv", Slug: strings.ToLower(segs[1])}, true
+	}
+	return ParsedURL{}, false
+}
+
+// youtube.com/@handle, /channel/{id}, /c/{name} and /user/{name}, with any
+// trailing tab (/videos, /about...). Links to a single video aren't channels.
+func parseYouTube(segs []string) (ParsedURL, bool) {
+	if len(segs) == 0 {
+		return ParsedURL{}, false
+	}
+	if ytHandle.MatchString(segs[0]) {
+		return ParsedURL{Slug: segs[0]}, true
+	}
+	if len(segs) < 2 {
+		return ParsedURL{}, false
+	}
+	switch kind := strings.ToLower(segs[0]); kind {
+	case "channel":
+		if entity.IsYouTubeChannelID(segs[1]) {
+			return ParsedURL{Slug: "channel/" + segs[1]}, true
+		}
+	case "c", "user":
+		if ytName.MatchString(segs[1]) {
+			return ParsedURL{Slug: kind + "/" + segs[1]}, true
+		}
 	}
 	return ParsedURL{}, false
 }

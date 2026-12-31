@@ -14,6 +14,7 @@ const (
 	ImportContentTypeMovie       ImportContentType = "movie"
 	ImportContentTypeShow        ImportContentType = "tv"
 	ImportContentTypeShowEpisode ImportContentType = "tv_episode"
+	ImportContentTypeYouTube     ImportContentType = "youtube"
 )
 
 func ImportContentTypeToSearchType(t ImportContentType) SearchType {
@@ -45,6 +46,8 @@ var (
 type ImportRequest struct {
 	TmdbID int    `json:"tmdbId"`
 	ImdbID string `json:"imdbId"`
+	// Channel id, when Type is youtube.
+	YouTubeID string `json:"youtubeId"`
 
 	// When set, an ImdbID that can't be found fails the import instead of
 	// falling back to a search by name (which could match the wrong title).
@@ -71,6 +74,7 @@ type ImportRequest struct {
 // Internal struct given to the SuccessfulImport function.
 type SuccessfulImportProps struct {
 	TmdbID      int
+	YouTubeID   string
 	ContentType util.SupportedMedia
 }
 
@@ -79,6 +83,8 @@ func NewSuccessfulImportPropsFromMedia(m *Media) (SuccessfulImportProps, error) 
 	switch p.ContentType {
 	case util.SupportedMediaMovie, util.SupportedMediaShow:
 		p.TmdbID = m.IDs.TMDB
+	case util.SupportedMediaYouTube:
+		p.YouTubeID = m.IDs.YouTube
 	default:
 		return p, errors.New("unsupported content type on media")
 	}

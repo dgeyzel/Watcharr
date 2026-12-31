@@ -321,6 +321,7 @@
 				};
 				if (v.content) {
 					t.tmdbId = v.content.tmdbId;
+					t.youtubeId = v.content.youtubeId;
 					t.name = v.content.title;
 					t.year = new Date(v.content.release_date)?.getFullYear();
 					t.type = v.content.type;

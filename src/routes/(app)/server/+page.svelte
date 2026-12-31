@@ -58,6 +58,7 @@
 	interface ServerStats {
 		watchedMovies: number;
 		watchedShows: number;
+		watchedChannels: number;
 		watchedSeasons: number;
 		mostWatchedMovie: Content;
 		mostWatchedShow: Content;
@@ -80,6 +81,7 @@
 				{:then stats}
 					<Stat name="Watched Movies" value={stats.watchedMovies} large />
 					<Stat name="Watched Shows" value={stats.watchedShows} large />
+					<Stat name="Watched Channels" value={stats.watchedChannels} large />
 					<Stat name="Watched Seasons" value={stats.watchedSeasons} large />
 					<Stat name="Activities" value={stats.activities} large />
 					{#if stats.mostWatchedMovie?.title}

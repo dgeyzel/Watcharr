@@ -13,7 +13,7 @@ vi.mock("@/lib/stats/publicStats", async (orig) => ({
 }));
 
 const stats: PublicStats = {
-	totals: { titles: 6, movies: 4, shows: 2 },
+	totals: { titles: 6, movies: 4, shows: 2, channels: 0 },
 	byStatus: { finished: 3, watching: 1, planned: 2 },
 	tiers: { S: 1, A: 1, B: 0, C: 1, D: 0, F: 0, unrated: 1 },
 	addedPerMonth: [{ month: "2026-09", count: 6 }],
@@ -71,7 +71,7 @@ describe("stats page", () => {
 	it("shows the empty state", async () => {
 		nextStats = async () => ({
 			...stats,
-			totals: { titles: 0, movies: 0, shows: 0 },
+			totals: { titles: 0, movies: 0, shows: 0, channels: 0 },
 		});
 		render(StatsPage);
 		expect(await screen.findByText(/No titles yet/)).toBeInTheDocument();

@@ -10,6 +10,7 @@ import (
 type ServerStats struct {
 	WatchedMovies    int64          `json:"watchedMovies"`
 	WatchedShows     int64          `json:"watchedShows"`
+	WatchedChannels  int64          `json:"watchedChannels"`
 	WatchedSeasons   int64          `json:"watchedSeasons"`
 	MostWatchedMovie entity.Content `json:"mostWatchedMovie"`
 	MostWatchedShow  entity.Content `json:"mostWatchedShow"`
@@ -45,6 +46,14 @@ func getServerStats(db *gorm.DB) ServerStats {
 		Count(&stats.WatchedMovies)
 	if resp.Error != nil {
 		slog.Error("getServerStats - WatchedMovies query failed", "error", resp.Error)
+	}
+	// Watched YouTube channels count.
+	resp = db.
+		Joins("JOIN contents ON contents.id = watcheds.content_id AND contents.type = ?", entity.YOUTUBE).
+		Find(&entity.Watched{}).
+		Count(&stats.WatchedChannels)
+	if resp.Error != nil {
+		slog.Error("getServerStats - WatchedChannels query failed", "error", resp.Error)
 	}
 	// Most watched show.
 	var w entity.Watched

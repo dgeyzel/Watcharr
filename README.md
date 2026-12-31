@@ -1,6 +1,6 @@
 # DG's List Movie Review Site
 
-A personal, read-only review site for the movies and TV shows one owner has watched. Visitors browse the owner's list, S to F tiers and written reviews without signing in. The owner signs in at `/admin` and keeps every management feature: adding titles, rating, reviewing, importing and server settings.
+A personal, read-only review site for the movies, TV shows and YouTube channels one owner has watched. Visitors browse the owner's list, S to F tiers and written reviews without signing in. The owner signs in at `/admin` and keeps every management feature: adding titles, rating, reviewing, importing and server settings.
 
 ## About This Project
 
@@ -12,6 +12,7 @@ What this fork changes (a notice of modifications, as GPL-3.0 section 5(a) asks)
 - **Public read-only access.** A new public API (`/api/public/*`) serves the owner's visible titles, tags, reviews and stats to visitors with no account. Every other API route requires the admin.
 - **Admin login at `/admin`.** `/login` is removed and the public UI has no login link. Logins are rate limited and passwords must be at least 12 characters.
 - **Tiers.** A new S, A, B, C, D, F score is stored alongside the existing numeric ratings. Visitors only ever see the tier. Numeric ratings are never converted into tiers, including on import.
+- **YouTube channels.** A channel can be added, tiered, reviewed, tagged and hidden like a movie or show, by pasting its link into the search bar.
 - **Hidden titles.** Any title can be hidden from visitors, like a draft.
 - **Public statuses.** Finished, Watching and Planned titles are public. On Hold and Dropped are admin-only.
 - **Public stats page** at `/stats`.
@@ -27,6 +28,7 @@ What this fork changes (a notice of modifications, as GPL-3.0 section 5(a) asks)
 - Browse the owner's list with posters, sorted by tier (S first) by default, with other sorts and filters (status, type, tier)
 - A tier badge on every poster, or "not rated yet" for watched titles with no tier
 - Title pages with the tier, the written review and TMDB details (cast, overview, runtime)
+- YouTube channel pages with the tier, the written review, subscriber and video counts and the latest videos
 - Tag pages, and search within the owner's list
 - A stats page: totals, titles by status, the tier distribution, titles added per month, release decades, top genres, tags and hours of movies watched
 - No account, no sign-in and nothing that can be changed
@@ -34,11 +36,12 @@ What this fork changes (a notice of modifications, as GPL-3.0 section 5(a) asks)
 ### For the admin
 
 - Search TMDB and Discover to find titles, and add them with a status
+- Add a YouTube channel by pasting its link (or `@handle`) into the search bar
 - Set a tier (S to F), a private numeric rating and a written review
 - Hide or unhide a title from visitors
 - Tag titles and pin favourites
 - Import from a text list, a movie CSV (name, IMDb link, tier), TMDB CSV, IMDb CSV, Movary, MyAnimeList, Ryot, TodoMovies, Trakt and Watcharr exports
-- Fix failed import rows, or add any title, by pasting a TMDB, IMDb, Letterboxd or Rotten Tomatoes link
+- Fix failed import rows, or add any title, by pasting a TMDB, IMDb, Letterboxd, Rotten Tomatoes or YouTube channel link
 - Export the list (including tiers and hidden flags) as a Watcharr JSON file
 - Change the username and password from the profile page
 - Server settings: TMDB key, default country, debug logging and scheduled tasks
@@ -47,7 +50,7 @@ What this fork changes (a notice of modifications, as GPL-3.0 section 5(a) asks)
 
 - **Server:** Go with Gin (HTTP), GORM (ORM) and SQLite (via CGO, `mattn/go-sqlite3`)
 - **Web UI:** SvelteKit 2 and Svelte 5, TypeScript and SCSS, served by `@sveltejs/adapter-node`
-- **Data:** the TMDB API for title details and posters
+- **Data:** the TMDB API for title details and posters, and YouTube's public channel pages
 - **Packaging:** Docker (multi-stage build) and Docker Compose
 - **Testing:** Go `testing`, Vitest with Testing Library (jsdom) and Playwright
 
@@ -277,6 +280,8 @@ Go to `/admin` and sign in. There is no login link on the public site, so bookma
 
 Search for a title with the search bar and open it, or use **Add by URL** on the search page and paste a TMDB, IMDb, Letterboxd or Rotten Tomatoes link. On the title's page, choose a status (Finished, Watching, Planned, On Hold or Dropped) to add it to your list.
 
+To add a YouTube channel, paste its link (like `https://www.youtube.com/@handle`) into the search bar and open the result. Everything else works the same as for movies and shows. Links to single videos aren't supported.
+
 ### 4. Set a tier and write a review
 
 On the title's page, pick a tier from S to F and write your review. You can also set a numeric rating; only you see it. Watched titles without a tier show "Watched but not yet rated" to visitors. Planned titles show no tier at all.
@@ -310,7 +315,7 @@ The review table shows a **Tier** column, so you can check or change tiers befor
 
 ### 7. Fix failed imports by URL
 
-When some rows can't be matched, the import page stays open and those rows get a **Fix** button. Click it, paste a link to the title (TMDB, IMDb, Letterboxd or Rotten Tomatoes), check the match, and confirm. The row is imported with its original status, dates, review, rating and tier.
+When some rows can't be matched, the import page stays open and those rows get a **Fix** button. Click it, paste a link to the title (TMDB, IMDb, Letterboxd, Rotten Tomatoes or a YouTube channel), check the match, and confirm. The row is imported with its original status, dates, review, rating and tier.
 
 ### 8. The public stats page
 
@@ -337,12 +342,13 @@ Watcharr/
 │   │   ├── watched/             The admin's list: add, update, tier, hide
 │   │   ├── content/             TMDB details and caching
 │   │   ├── search/              TMDB search, including pasted urls
-│   │   ├── resolve/             Pasted url to TMDB title
+│   │   ├── resolve/             Pasted url to TMDB title or YouTube channel
 │   │   ├── imprt/               Imports (all formats) and the resolve endpoint
 │   │   ├── discover/            TMDB discover (admin)
 │   │   ├── tag/                 Tags
 │   │   └── ...                  Activity, profile, images, jobs, tasks, server settings
 │   ├── media/tmdb/              TMDB API client
+│   ├── media/youtube/           Reads YouTube channel pages and feeds
 │   ├── router/                  Middleware and the rate limiter
 │   ├── util/safefetch/          Allowlisted, size and time limited page fetching
 │   ├── cmd/seed/                Seeds a data dir for the e2e tests
@@ -409,6 +415,8 @@ The tier is a separate nullable column (`watched.tier`) holding exactly `S`, `A`
 ### Resolving pasted urls
 
 TMDB and IMDb links are looked up through the TMDB API. Letterboxd and Rotten Tomatoes pages are fetched to read the TMDB id, or the title and year. Page fetching only reaches `letterboxd.com`, `boxd.it` and `rottentomatoes.com` over HTTPS, re-checks the host on every redirect (at most 3), and stops after 5 seconds or 2 MB. Hosts must match a site exactly or be a subdomain of it, so lookalikes such as `fakeimdb.com` are refused.
+
+YouTube channel links (`/@handle`, `/channel/UC…`, `/c/name`, `/user/name`) are read from the channel's public page and video feed on `www.youtube.com`, so no API key is needed. Requests stop after 10 seconds or 8 MB, and results are kept in memory for an hour. When a channel is added, its details are saved in the database and its avatar in `data/img`, so its page keeps working (without counts and latest videos) if YouTube refuses the server or changes its pages. Adding new channels needs YouTube to be reachable.
 
 ### IMDb ids on import
 
@@ -556,4 +564,4 @@ The token changes every time the server restarts until the admin exists. Use the
 
 This project is licensed under the GNU General Public License v3.0 only. See [LICENSE](LICENSE).
 
-It is based on [Watcharr](https://github.com/sbondCo/Watcharr) by sbondCo and its contributors, who hold the copyright to the original code. This fork's changes are listed in [About This Project](#about-this-project). Title data and images come from [TMDB](https://www.themoviedb.org/). This product uses the TMDB API but is not endorsed or certified by TMDB.
+It is based on [Watcharr](https://github.com/sbondCo/Watcharr) by sbondCo and its contributors, who hold the copyright to the original code. This fork's changes are listed in [About This Project](#about-this-project). Title data and images come from [TMDB](https://www.themoviedb.org/), and YouTube channel data from [YouTube](https://www.youtube.com/). This product uses the TMDB API but is not endorsed or certified by TMDB.

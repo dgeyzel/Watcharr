@@ -54,7 +54,7 @@ describe("BarChart", () => {
 });
 
 const stats: PublicStats = {
-	totals: { titles: 6, movies: 3, shows: 3 },
+	totals: { titles: 6, movies: 3, shows: 3, channels: 0 },
 	byStatus: { finished: 2, watching: 2, planned: 2 },
 	tiers: { S: 1, A: 1, B: 0, C: 1, D: 0, F: 0, unrated: 1 },
 	addedPerMonth: [{ month: "2026-09", count: 6 }],

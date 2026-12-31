@@ -4,6 +4,7 @@
 package public
 
 import (
+	"context"
 	"errors"
 	"log/slog"
 	"math"
@@ -14,6 +15,7 @@ import (
 	"github.com/sbondCo/Watcharr/config"
 	"github.com/sbondCo/Watcharr/database/entity"
 	"github.com/sbondCo/Watcharr/database/query"
+	"github.com/sbondCo/Watcharr/domain"
 	"github.com/sbondCo/Watcharr/media/tmdb"
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
@@ -44,7 +46,7 @@ type ListRequest struct {
 	SortDir string `form:"sortDir"`
 	// Comma separated list of statuses.
 	Status string `form:"status"`
-	// Comma separated list of media types (movie, tv).
+	// Comma separated list of media types (movie, tv, youtube).
 	Type string `form:"type"`
 	Tag  uint   `form:"tag"`
 	// Comma separated tiers (S..F) and/or "none" (watched but not rated).
@@ -53,16 +55,21 @@ type ListRequest struct {
 	Q string `form:"q"`
 }
 
+type ChannelProvider interface {
+	ChannelDetails(ctx context.Context, channelID string) (domain.Media, error)
+}
+
 type Service struct {
-	db   *gorm.DB
-	cfg  *config.ServerConfig
-	tmdb *tmdb.TMDB
+	db       *gorm.DB
+	cfg      *config.ServerConfig
+	tmdb     *tmdb.TMDB
+	channels ChannelProvider
 	// Clock, overridable in tests.
 	now func() time.Time
 }
 
-func NewService(db *gorm.DB, cfg *config.ServerConfig, tmdb *tmdb.TMDB) *Service {
-	return &Service{db: db, cfg: cfg, tmdb: tmdb, now: time.Now}
+func NewService(db *gorm.DB, cfg *config.ServerConfig, tmdb *tmdb.TMDB, channels ChannelProvider) *Service {
+	return &Service{db: db, cfg: cfg, tmdb: tmdb, channels: channels, now: time.Now}
 }
 
 // owner returns the site owner (the first admin).
@@ -203,16 +210,25 @@ func contentType(mediaType string) (entity.ContentType, bool) {
 		return entity.MOVIE, true
 	case "tv":
 		return entity.SHOW, true
+	case "youtube":
+		return entity.YOUTUBE, true
 	}
 	return "", false
 }
 
 // getVisible returns the visible watched entry for a title, or ErrNotFound.
-func (s *Service) getVisible(mediaType string, tmdbID string) (entity.Watched, entity.User, error) {
+// titleID is a TMDB id, or a channel id for YouTube channels.
+func (s *Service) getVisible(mediaType string, titleID string) (entity.Watched, entity.User, error) {
 	var w entity.Watched
 	ct, ok := contentType(mediaType)
-	id, err := strconv.Atoi(tmdbID)
-	if !ok || err != nil {
+	if !ok {
+		return w, entity.User{}, ErrNotFound
+	}
+	var id int
+	var err error
+	if ct == entity.YOUTUBE {
+		id = entity.YouTubeContentID(titleID)
+	} else if id, err = strconv.Atoi(titleID); err != nil {
 		return w, entity.User{}, ErrNotFound
 	}
 	o, err := s.owner()
@@ -234,18 +250,18 @@ func (s *Service) getVisible(mediaType string, tmdbID string) (entity.Watched, e
 	return w, o, nil
 }
 
-func (s *Service) GetWatched(mediaType string, tmdbID string) (WatchedResponse, error) {
-	w, _, err := s.getVisible(mediaType, tmdbID)
+func (s *Service) GetWatched(mediaType string, titleID string) (WatchedResponse, error) {
+	w, _, err := s.getVisible(mediaType, titleID)
 	if err != nil {
 		return WatchedResponse{}, err
 	}
 	return newWatchedResponse(&w), nil
 }
 
-// GetContent returns TMDB details, only for visible titles, so the public api
-// can never be used to look up arbitrary TMDB content.
-func (s *Service) GetContent(mediaType string, tmdbID string) (ContentResponse, error) {
-	w, o, err := s.getVisible(mediaType, tmdbID)
+// GetContent returns TMDB (or YouTube) details, only for visible titles, so the
+// public api can never be used to look up arbitrary TMDB content.
+func (s *Service) GetContent(mediaType string, titleID string) (ContentResponse, error) {
+	w, o, err := s.getVisible(mediaType, titleID)
 	if err != nil {
 		return ContentResponse{}, err
 	}
@@ -275,6 +291,12 @@ func (s *Service) GetContent(mediaType string, tmdbID string) (ContentResponse, 
 			return ContentResponse{}, err
 		}
 		return newContentResponse(entity.SHOW, m.AsMedia()), nil
+	case entity.YOUTUBE:
+		m, err := s.channels.ChannelDetails(context.Background(), w.Content.YoutubeID)
+		if err != nil {
+			return ContentResponse{}, err
+		}
+		return newContentResponse(entity.YOUTUBE, m), nil
 	}
 	return ContentResponse{}, ErrNotFound
 }

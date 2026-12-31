@@ -585,8 +585,14 @@
 	 * keeps its status, dates, thoughts and rating.
 	 */
 	async function fixRow(item: ImportedList, c: ResolveCandidate) {
-		const prev = { tmdbId: item.tmdbId, type: item.type, state: item.state };
+		const prev = {
+			tmdbId: item.tmdbId,
+			youtubeId: item.youtubeId,
+			type: item.type,
+			state: item.state,
+		};
 		item.tmdbId = c.tmdbId;
+		item.youtubeId = c.youtubeId;
 		item.type = c.mediaType;
 		item.state = undefined;
 		rList = rList;
@@ -616,7 +622,7 @@
 	}
 
 	async function doImport(item: ImportedList) {
-		if (!item.name?.trim() && !item.imdbId && !item.tmdbId) {
+		if (!item.name?.trim() && !item.imdbId && !item.tmdbId && !item.youtubeId) {
 			item.state = ImportResponseType.IMPORT_NOTFOUND;
 			rList = rList;
 			return;
@@ -803,7 +809,9 @@
 									</td>
 									<td class="type">
 										<DropDown
-											options={dropDownSupportedTypes}
+											options={l.youtubeId
+												? ["youtube"]
+												: dropDownSupportedTypes}
 											bind:active={l.type}
 											placeholder="Type"
 											blendIn={true}
@@ -923,7 +931,7 @@
 				{#if fixItem}
 					{@const item = fixItem}
 					<FixImportModal
-						desc="Paste a TMDB, IMDb, Letterboxd or Rotten Tomatoes link for {item.name ||
+						desc="Paste a TMDB, IMDb, Letterboxd, Rotten Tomatoes or YouTube channel link for {item.name ||
 							'this row'}{item.year ? ` (${item.year})` : ''}."
 						mediaTypeHint={item.type === "movie" || item.type === "tv"
 							? item.type

@@ -11,6 +11,7 @@ import {
 const watched: PublicWatched = {
 	mediaType: "movie",
 	tmdbId: 550,
+	youtubeId: "",
 	title: "Fight Club",
 	posterPath: "/fc.jpg",
 	releaseDate: "1999-10-15T00:00:00Z",
@@ -37,6 +38,17 @@ describe("publicWatchedToMedia", () => {
 		expect(m.watched?.rating).toBeUndefined();
 	});
 
+	it("maps a YouTube channel to its channel id", () => {
+		const m = publicWatchedToMedia({
+			...watched,
+			mediaType: "youtube",
+			tmdbId: 0,
+			youtubeId: "UCabc",
+		});
+		expect(m.type).toBe(MediaTypeE.youtubeChannel);
+		expect(m.ids).toEqual({ youtube: "UCabc" });
+	});
+
 	it("maps tv", () => {
 		expect(publicWatchedToMedia({ ...watched, mediaType: "tv" }).type).toBe(
 			MediaTypeE.tmdbShow,
@@ -49,6 +61,7 @@ describe("publicContentToMedia", () => {
 		const c: PublicContent = {
 			mediaType: "tv",
 			tmdbId: 1396,
+			youtubeId: "",
 			title: "Breaking Bad",
 			overview: "o",
 			posterPath: "/bb.jpg",
@@ -63,6 +76,7 @@ describe("publicContentToMedia", () => {
 			seasons: [],
 			providers: [],
 			providersFullListLink: "",
+			channel: null,
 		};
 		const m = publicContentToMedia(c);
 		expect(m.type).toBe(MediaTypeE.tmdbShow);

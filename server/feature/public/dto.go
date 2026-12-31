@@ -33,9 +33,11 @@ type TagResponse struct {
 }
 
 type WatchedResponse struct {
-	// "movie" or "tv".
-	MediaType   entity.ContentType   `json:"mediaType"`
+	// "movie", "tv" or "youtube".
+	MediaType entity.ContentType `json:"mediaType"`
+	// 0 for YouTube channels, which have a YoutubeID instead.
 	TmdbID      int                  `json:"tmdbId"`
+	YoutubeID   string               `json:"youtubeId"`
 	Title       string               `json:"title"`
 	PosterPath  string               `json:"posterPath"`
 	ReleaseDate *time.Time           `json:"releaseDate"`
@@ -57,11 +59,12 @@ type WatchedPageResponse struct {
 	Results      []WatchedResponse `json:"results"`
 }
 
-// ContentResponse is TMDB details for a visible title. It has no TMDB vote
-// score either, visitors never see a numeric rating.
+// ContentResponse is TMDB (or YouTube) details for a visible title. It has no
+// TMDB vote score either, visitors never see a numeric rating.
 type ContentResponse struct {
 	MediaType             entity.ContentType     `json:"mediaType"`
 	TmdbID                int                    `json:"tmdbId"`
+	YoutubeID             string                 `json:"youtubeId"`
 	Title                 string                 `json:"title"`
 	Overview              string                 `json:"overview"`
 	PosterPath            string                 `json:"posterPath"`
@@ -76,6 +79,8 @@ type ContentResponse struct {
 	Seasons               []domain.MediaSeason   `json:"seasons"`
 	Providers             []domain.MediaProvider `json:"providers"`
 	ProvidersFullListLink string                 `json:"providersFullListLink"`
+	// Null unless this is a YouTube channel.
+	Channel *domain.MediaChannel `json:"channel"`
 }
 
 func newTagResponse(t entity.Tag) TagResponse {
@@ -93,7 +98,11 @@ func newWatchedResponse(w *entity.Watched) WatchedResponse {
 	}
 	if c := w.Content; c != nil {
 		r.MediaType = c.Type
-		r.TmdbID = c.TmdbID
+		if c.Type == entity.YOUTUBE {
+			r.YoutubeID = c.YoutubeID
+		} else {
+			r.TmdbID = c.TmdbID
+		}
 		r.Title = c.Title
 		r.PosterPath = c.PosterPath
 		r.ReleaseDate = c.ReleaseDate
@@ -122,6 +131,7 @@ func newContentResponse(t entity.ContentType, m domain.Media) ContentResponse {
 	return ContentResponse{
 		MediaType:             t,
 		TmdbID:                m.IDs.TMDB,
+		YoutubeID:             m.IDs.YouTube,
 		Title:                 m.Name,
 		Overview:              m.Summary,
 		PosterPath:            m.ExtPosterPath,
@@ -136,6 +146,7 @@ func newContentResponse(t entity.ContentType, m domain.Media) ContentResponse {
 		Seasons:               nonNil(m.Seasons),
 		Providers:             nonNil(m.Providers),
 		ProvidersFullListLink: m.ProvidersFullListLink,
+		Channel:               m.Channel,
 	}
 }
 

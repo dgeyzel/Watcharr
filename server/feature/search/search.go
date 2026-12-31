@@ -13,6 +13,7 @@ import (
 	"github.com/sbondCo/Watcharr/domain"
 	"github.com/sbondCo/Watcharr/feature/resolve"
 	"github.com/sbondCo/Watcharr/media/tmdb"
+	"github.com/sbondCo/Watcharr/media/youtube"
 	"github.com/sbondCo/Watcharr/util"
 	"gorm.io/gorm"
 )
@@ -25,6 +26,7 @@ type Service struct {
 	db              *gorm.DB
 	cfg             *config.ServerConfig
 	tmdb            *tmdb.TMDB
+	youtube         *youtube.Client
 	watchedProvider ServiceWatchedProvider
 	// Resolves Letterboxd/Rotten Tomatoes urls typed into search (optional).
 	resolver *resolve.Resolver
@@ -34,6 +36,7 @@ func NewService(
 	db *gorm.DB,
 	cfg *config.ServerConfig,
 	tmdb *tmdb.TMDB,
+	youtube *youtube.Client,
 	watchedProvider ServiceWatchedProvider,
 	resolver *resolve.Resolver,
 ) *Service {
@@ -41,6 +44,7 @@ func NewService(
 		db,
 		cfg,
 		tmdb,
+		youtube,
 		watchedProvider,
 		resolver,
 	}
@@ -58,6 +62,10 @@ func (s *Service) Search(
 
 	if r.Query == "" {
 		return resp, errors.New("a query is required")
+	}
+
+	if isChannel, err := s.searchYouTubeChannel(r.Query, &resp); isChannel {
+		return resp, err
 	}
 
 	if s.searchByResolvedURL(r.Query, &resp) {

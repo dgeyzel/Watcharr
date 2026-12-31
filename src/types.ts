@@ -8,7 +8,7 @@ export type WatchedStatus =
 /**
  * Types of media supported by Watcharr in an overarching way.
  */
-export type SupportedMedia = "tv" | "movie";
+export type SupportedMedia = "tv" | "movie" | "youtube";
 export type ContentType = SupportedMedia | "tv_episode";
 export type MediaType = ContentType | "person";
 
@@ -57,6 +57,7 @@ export type Icon =
 	| "ticket"
 	| "github"
 	| "website"
+	| "youtube"
 	| "tmdb";
 
 export type Theme = "light" | "dark" | "system";
@@ -161,6 +162,8 @@ export interface Watched {
 
 export interface WatchedAddRequest {
 	tmdbId?: number;
+	/** Channel id, for YouTube channels. */
+	youtubeId?: string;
 	contentType: SupportedMedia;
 	rating?: number;
 	status?: WatchedStatus;
@@ -220,6 +223,7 @@ export interface Profile {
 	joined: Date;
 	showsWatched: number;
 	moviesWatched: number;
+	channelsWatched: number;
 	moviesWatchedRuntime: number;
 	showsWatchedRuntime: number;
 }
@@ -297,12 +301,15 @@ export interface MediaIDs {
 	imdb?: string;
 	wikidata?: string;
 	tvdb?: number;
+	/** YouTube channel id. */
+	youtube?: string;
 }
 
 export enum MediaTypeE {
 	tmdbMovie = "tmdb_movie",
 	tmdbShow = "tmdb_tv",
 	tmdbPerson = "tmdb_person",
+	youtubeChannel = "youtube_channel",
 }
 
 export interface Media {
@@ -328,6 +335,8 @@ export interface Media {
 	providersFullListLink?: string;
 	seasons?: MediaSeason[];
 	isShowAnime?: boolean;
+	/** Only for YouTube channels. */
+	channel?: MediaChannel;
 }
 
 export function getContentTypeFromMedia(m: Media): ContentType | undefined {
@@ -336,8 +345,26 @@ export function getContentTypeFromMedia(m: Media): ContentType | undefined {
 			return "movie";
 		case MediaTypeE.tmdbShow:
 			return "tv";
+		case MediaTypeE.youtubeChannel:
+			return "youtube";
 	}
 	return;
+}
+
+export interface MediaChannel {
+	/** With the @, empty if there is none. */
+	handle: string;
+	/** 0 when unknown. */
+	subscribers: number;
+	videoCount: number;
+	/** Latest videos, newest first. */
+	videos: MediaChannelVideo[] | null;
+}
+
+export interface MediaChannelVideo {
+	id: string;
+	name: string;
+	releaseDate?: string;
 }
 
 export interface MediaGenre {
@@ -537,10 +564,12 @@ export interface ImportResponse {
 	watchedEntry?: Watched;
 }
 
-/** A TMDB title a pasted url resolved to (`POST /import/resolve`). */
+/** A TMDB title (or YouTube channel) a pasted url resolved to (`POST /import/resolve`). */
 export interface ResolveCandidate {
+	/** 0 for YouTube channels. */
 	tmdbId: number;
-	mediaType: "movie" | "tv";
+	youtubeId?: string;
+	mediaType: SupportedMedia;
 	title: string;
 	/** 0 when unknown. */
 	year: number;
@@ -553,13 +582,14 @@ export interface ResolveResponse {
 
 export interface ImportedList {
 	tmdbId?: number;
+	youtubeId?: string;
 	imdbId?: string;
 	/** Fail instead of searching by name when imdbId isn't found. */
 	imdbStrict?: boolean;
 
 	name?: string;
 	year?: number;
-	type?: "movie" | "tv" | "tv_episode";
+	type?: ContentType;
 	state?: ImportResponseType;
 	rating?: number;
 	ratingCustomDate?: Date;

@@ -50,6 +50,10 @@ export default defineConfig({
 				TMDB_FIXTURES_DIR: fixtures,
 				TMDB_API_BASE: stub,
 				TMDB_IMAGE_BASE: `${stub}/t/p`,
+				YOUTUBE_FIXTURES_DIR: "server/testdata/youtube",
+				// No network for the server: https requests (YouTube) fail at once.
+				// Doesn't affect the stub, local addresses skip the proxy.
+				HTTPS_PROXY: "http://127.0.0.1:9",
 			},
 			reuseExistingServer: false,
 		},

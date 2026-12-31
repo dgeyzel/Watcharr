@@ -10,18 +10,21 @@ import { noAuthReq } from "@/lib/util/api";
 import {
 	MediaTypeE,
 	type Media,
+	type MediaChannel,
 	type MediaGenre,
+	type MediaIDs,
 	type MediaProvider,
 	type MediaSeason,
 	type MediaVideo,
 	type PaginationResponse,
+	type SupportedMedia,
 	type Tag,
 	type Watched,
 	type WatchedStatus,
 	type Tier,
 } from "@/types";
 
-export type PublicMediaType = "movie" | "tv";
+export type PublicMediaType = SupportedMedia;
 
 export interface PublicTag {
 	id: number;
@@ -32,7 +35,10 @@ export interface PublicTag {
 
 export interface PublicWatched {
 	mediaType: PublicMediaType;
+	/** 0 for YouTube channels. */
 	tmdbId: number;
+	/** Empty unless this is a YouTube channel. */
+	youtubeId: string;
 	title: string;
 	posterPath: string;
 	releaseDate: string | null;
@@ -55,7 +61,10 @@ export interface PublicWatchedPage {
 
 export interface PublicContent {
 	mediaType: PublicMediaType;
+	/** 0 for YouTube channels. */
 	tmdbId: number;
+	/** Empty unless this is a YouTube channel. */
+	youtubeId: string;
 	title: string;
 	overview: string;
 	posterPath: string;
@@ -70,6 +79,7 @@ export interface PublicContent {
 	seasons: MediaSeason[];
 	providers: MediaProvider[];
 	providersFullListLink: string;
+	channel: MediaChannel | null;
 }
 
 export interface PublicOwner {
@@ -101,7 +111,17 @@ export function toPublicListParams(
 }
 
 function toMediaType(t: PublicMediaType): MediaTypeE {
-	return t === "tv" ? MediaTypeE.tmdbShow : MediaTypeE.tmdbMovie;
+	switch (t) {
+		case "tv":
+			return MediaTypeE.tmdbShow;
+		case "youtube":
+			return MediaTypeE.youtubeChannel;
+	}
+	return MediaTypeE.tmdbMovie;
+}
+
+function toIds(t: { tmdbId: number; youtubeId: string }): MediaIDs {
+	return t.youtubeId ? { youtube: t.youtubeId } : { tmdb: t.tmdbId };
 }
 
 function toTag(t: PublicTag): Tag {
@@ -128,7 +148,7 @@ export function publicWatchedToWatched(w: PublicWatched): Watched {
 export function publicWatchedToMedia(w: PublicWatched): Media {
 	return {
 		type: toMediaType(w.mediaType),
-		ids: { tmdb: w.tmdbId },
+		ids: toIds(w),
 		name: w.title,
 		extPosterPath: w.posterPath || undefined,
 		releaseDate: w.releaseDate ?? undefined,
@@ -142,7 +162,7 @@ export function publicContentToMedia(
 ): Media {
 	return {
 		type: toMediaType(c.mediaType),
-		ids: { tmdb: c.tmdbId },
+		ids: toIds(c),
 		name: c.title,
 		summary: c.overview,
 		extPosterPath: c.posterPath || undefined,
@@ -157,6 +177,7 @@ export function publicContentToMedia(
 		seasons: c.seasons,
 		providers: c.providers,
 		providersFullListLink: c.providersFullListLink || undefined,
+		channel: c.channel ?? undefined,
 		watched: w ? publicWatchedToWatched(w) : undefined,
 	};
 }
@@ -185,15 +206,16 @@ export async function getPublicWatchedPage(
 
 /**
  * Get a visible title's details and the owner's entry for it. Rejects (404)
- * when the title isn't visible.
+ * when the title isn't visible. `id` is a TMDB id, or a channel id for
+ * YouTube channels.
  */
 export async function getPublicMedia(
 	type: PublicMediaType,
-	tmdbId: number,
+	id: number | string,
 ): Promise<Media> {
 	const [c, w] = await Promise.all([
-		noAuthReq.get<PublicContent>(`/public/content/${type}/${tmdbId}`),
-		noAuthReq.get<PublicWatched>(`/public/watched/${type}/${tmdbId}`),
+		noAuthReq.get<PublicContent>(`/public/content/${type}/${id}`),
+		noAuthReq.get<PublicWatched>(`/public/watched/${type}/${id}`),
 	]);
 	return publicContentToMedia(c, w);
 }

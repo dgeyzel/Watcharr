@@ -25,6 +25,8 @@
 	import { store } from "@/store.svelte";
 	import Icon from "../Icon.svelte";
 	import TierBadge from "../tier/TierBadge.svelte";
+	import ChannelPoster from "../youtube/ChannelPoster.svelte";
+	import { avatarSrc } from "../youtube/channel";
 
 	interface Props {
 		media: Media;
@@ -92,11 +94,11 @@
 
 	const meta:
 		| {
-				id: number | undefined;
+				id: number | string | undefined;
 				type: SupportedMedia;
 		  }
 		| undefined = $derived.by(() => {
-		let id: number | undefined;
+		let id: number | string | undefined;
 		let type: SupportedMedia;
 		switch (media.type) {
 			case MediaTypeE.tmdbMovie:
@@ -106,6 +108,10 @@
 			case MediaTypeE.tmdbShow:
 				id = media.ids.tmdb;
 				type = "tv";
+				break;
+			case MediaTypeE.youtubeChannel:
+				id = media.ids.youtube;
+				type = "youtube";
 				break;
 			default:
 				return;
@@ -124,6 +130,10 @@
 		// If it doesn't exist, return undefined.
 		if (!media.extPosterPath) {
 			return;
+		}
+
+		if (media.type == MediaTypeE.youtubeChannel) {
+			return avatarSrc(media.extPosterPath);
 		}
 
 		if (
@@ -341,17 +351,28 @@
 					<div class="img-loader"></div>
 				{/if}
 			{/if}
-			<img
-				loading="lazy"
-				src={poster}
-				alt=""
-				onload={() => {
-					posterImgLoaded = 1;
-				}}
-				onerror={() => {
-					posterImgLoaded = -1;
-				}}
-			/>
+			{#if media.type === MediaTypeE.youtubeChannel}
+				<div class="channel-art">
+					<ChannelPoster
+						src={poster}
+						name={media.name}
+						onload={() => (posterImgLoaded = 1)}
+						onerror={() => (posterImgLoaded = -1)}
+					/>
+				</div>
+			{:else}
+				<img
+					loading="lazy"
+					src={poster}
+					alt=""
+					onload={() => {
+						posterImgLoaded = 1;
+					}}
+					onerror={() => {
+						posterImgLoaded = -1;
+					}}
+				/>
+			{/if}
 		{/if}
 		{#if !readOnly && watched && meta && !posterActive}
 			<!-- Must be on watched list, and poster not hovered -->
@@ -624,6 +645,7 @@
 
 		.active &,
 		&:global(.details-shown) {
+			.channel-art,
 			img {
 				filter: blur(4px) grayscale(80%);
 				// This makes the background very dark,

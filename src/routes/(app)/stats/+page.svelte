@@ -35,6 +35,7 @@
 					<Stat name="Titles" value={s.totals.titles} large />
 					<Stat name="Movies" value={s.totals.movies} large />
 					<Stat name="Shows" value={s.totals.shows} large />
+					<Stat name="Channels" value={s.totals.channels} large />
 					<Stat name="Finished" value={s.byStatus.finished} large />
 					<Stat name="Watching" value={s.byStatus.watching} large />
 					<Stat name="Planned" value={s.byStatus.planned} large />

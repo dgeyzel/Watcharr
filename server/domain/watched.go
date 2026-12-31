@@ -158,9 +158,11 @@ func NewWatchedGetPageResponse(w []entity.Watched) WatchedGetPageResponse {
 // Add a watched entry request
 type WatchedAddRequest struct {
 	// Type of content we are adding to watched.
-	ContentType util.SupportedMedia `json:"contentType" binding:"required,oneof=movie tv"`
+	ContentType util.SupportedMedia `json:"contentType" binding:"required,oneof=movie tv youtube"`
 	// ID of content from tmdb (if ContentType is movie or tv).
 	TMDBID int `json:"tmdbId"`
+	// Channel id ("UC...", if ContentType is youtube).
+	YouTubeID string `json:"youtubeId"`
 	// DEPRECATED!! This will be removed soon, I've left it in only so any third
 	// party scripts can migrate pain-free. This will work as if you have passed
 	// the id for `tmdbId`, please replace 'contentId' properties in requests

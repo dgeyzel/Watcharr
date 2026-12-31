@@ -1,6 +1,6 @@
 <!--
-  Paste a TMDB, IMDb, Letterboxd or Rotten Tomatoes url, see what it
-  matches on TMDB and confirm the right title.
+  Paste a TMDB, IMDb, Letterboxd, Rotten Tomatoes or YouTube channel url,
+  see what it matches and confirm the right title.
  -->
 
 <script lang="ts">
@@ -27,13 +27,19 @@
 
 	let {
 		title = "Fix by URL",
-		desc = "Paste a TMDB, IMDb, Letterboxd or Rotten Tomatoes link.",
+		desc = "Paste a TMDB, IMDb, Letterboxd, Rotten Tomatoes or YouTube channel link.",
 		mediaTypeHint = undefined,
 		confirmText = "Import",
 		onConfirm,
 		onClose,
 		resolveUrl = defaultResolveUrl,
 	}: Props = $props();
+
+	const typeNames = {
+		movie: "Movie",
+		tv: "TV",
+		youtube: "YouTube channel",
+	};
 
 	let url = $state("");
 	let candidates: ResolveCandidate[] = $state([]);
@@ -115,7 +121,7 @@
 
 	{#if candidates.length > 0}
 		<ul class="candidates" aria-label="Matches">
-			{#each candidates as c (`${c.mediaType}-${c.tmdbId}`)}
+			{#each candidates as c (`${c.mediaType}-${c.youtubeId || c.tmdbId}`)}
 				<li>
 					<button
 						class="plain candidate"
@@ -126,7 +132,9 @@
 					>
 						{#if c.posterPath}
 							<img
-								src="https://image.tmdb.org/t/p/w92{c.posterPath}"
+								src={c.mediaType === "youtube"
+									? c.posterPath
+									: `https://image.tmdb.org/t/p/w92${c.posterPath}`}
 								alt=""
 								loading="lazy"
 							/>
@@ -136,9 +144,7 @@
 						<span class="info">
 							<b>{c.title}</b>
 							<span>
-								{c.year ? c.year : "Unknown year"} · {c.mediaType === "tv"
-									? "TV"
-									: "Movie"}
+								{c.year ? c.year : "Unknown year"} · {typeNames[c.mediaType]}
 							</span>
 						</span>
 					</button>

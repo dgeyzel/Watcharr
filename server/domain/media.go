@@ -15,9 +15,10 @@ import (
 type MediaType string
 
 const (
-	MediaTypeTMDBMovie  MediaType = "tmdb_movie"
-	MediaTypeTMDBShow   MediaType = "tmdb_tv"
-	MediaTypeTMDBPerson MediaType = "tmdb_person"
+	MediaTypeTMDBMovie      MediaType = "tmdb_movie"
+	MediaTypeTMDBShow       MediaType = "tmdb_tv"
+	MediaTypeTMDBPerson     MediaType = "tmdb_person"
+	MediaTypeYouTubeChannel MediaType = "youtube_channel"
 )
 
 type Media struct {
@@ -82,6 +83,9 @@ type Media struct {
 	// Last release date.
 	// Currently used for tv shows so frontend can display its end date.
 	ReleaseDateLast time.Time `json:"releaseDateLast,omitzero"`
+
+	// Only for YouTube channels.
+	Channel *MediaChannel `json:"channel,omitempty"`
 }
 
 func (t Media) GetId() int {
@@ -89,6 +93,8 @@ func (t Media) GetId() int {
 	case MediaTypeTMDBMovie,
 		MediaTypeTMDBShow:
 		return t.IDs.TMDB
+	case MediaTypeYouTubeChannel:
+		return entity.YouTubeContentID(t.IDs.YouTube)
 	}
 	return -99
 }
@@ -100,6 +106,8 @@ func (t Media) GetMediaType() util.SupportedMedia {
 		return util.SupportedMediaMovie
 	case MediaTypeTMDBShow:
 		return util.SupportedMediaShow
+	case MediaTypeYouTubeChannel:
+		return util.SupportedMediaYouTube
 	}
 	// Unsupported...
 	slog.Warn("GetMediaType: Requested, but unsupported type encountered.",
@@ -116,6 +124,9 @@ type MediaIDs struct {
 	IMDB     string `json:"imdb,omitempty"`
 	Wikidata string `json:"wikidata,omitempty"`
 	TVDB     int    `json:"tvdb,omitempty"`
+
+	// YouTube channel id ("UC...")
+	YouTube string `json:"youtube,omitempty"`
 }
 
 type MediaGenre struct {
@@ -123,6 +134,24 @@ type MediaGenre struct {
 	ID uint `json:"id,omitempty"`
 	// Name of genre.
 	Name string `json:"name,omitempty"`
+}
+
+// MediaChannel is what only YouTube channels have.
+type MediaChannel struct {
+	// With the @, empty if there is none.
+	Handle string `json:"handle"`
+	// 0 when unknown.
+	Subscribers uint64 `json:"subscribers"`
+	VideoCount  uint64 `json:"videoCount"`
+	// Latest videos, newest first.
+	Videos []MediaChannelVideo `json:"videos"`
+}
+
+type MediaChannelVideo struct {
+	// Video id on YouTube.
+	ID          string    `json:"id"`
+	Name        string    `json:"name"`
+	ReleaseDate time.Time `json:"releaseDate,omitzero"`
 }
 
 type MediaSeason struct {
@@ -149,7 +178,7 @@ func NewMediaFromWatched(w *entity.Watched, watchedDto *WatchedDto) Media {
 	return media
 }
 
-// Converter for Content (tv/movie) entity to Media
+// Converter for Content (tv/movie/YouTube channel) entity to Media
 func NewMediaFromContent(c *entity.Content) Media {
 	m := Media{
 		IDs: MediaIDs{
@@ -167,6 +196,10 @@ func NewMediaFromContent(c *entity.Content) Media {
 		m.Type = MediaTypeTMDBMovie
 	case entity.SHOW:
 		m.Type = MediaTypeTMDBShow
+	case entity.YOUTUBE:
+		m.Type = MediaTypeYouTubeChannel
+		m.IDs = MediaIDs{YouTube: c.YoutubeID}
+		m.Homepage = "https://www.youtube.com/channel/" + c.YoutubeID
 	}
 	if c.ReleaseDate != nil {
 		m.ReleaseDate = *c.ReleaseDate

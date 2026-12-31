@@ -49,7 +49,7 @@ func newResolver(t *testing.T) *Resolver {
 	t.Helper()
 	stub := tmdbstub.NewServer(t)
 	client := tmdb.NewTMDB("test-key", stub.URL, stub.URL+"/t/p")
-	return New(client, safefetch.New(FetchDomains, fakeSites(t).Transport()))
+	return New(client, nil, safefetch.New(FetchDomains, fakeSites(t).Transport()))
 }
 
 func TestResolveExactMatches(t *testing.T) {
@@ -58,17 +58,17 @@ func TestResolveExactMatches(t *testing.T) {
 		url  string
 		want Candidate
 	}{
-		{"https://www.themoviedb.org/movie/550-fight-club", Candidate{550, "movie", "Fight Club", 1999, "/fight-club.jpg"}},
-		{"https://www.themoviedb.org/tv/1396", Candidate{1396, "tv", "Breaking Bad", 2008, "/breaking-bad.jpg"}},
-		{"https://m.imdb.com/title/tt0137523/?ref_=x", Candidate{550, "movie", "Fight Club", 1999, "/fight-club.jpg"}},
-		{"https://www.imdb.com/title/tt0903747/", Candidate{1396, "tv", "Breaking Bad", 2008, "/breaking-bad.jpg"}},
-		{"https://letterboxd.com/film/fight-club/", Candidate{550, "movie", "Fight Club", 1999, "/fight-club.jpg"}},
+		{"https://www.themoviedb.org/movie/550-fight-club", Candidate{550, "movie", "Fight Club", 1999, "/fight-club.jpg", ""}},
+		{"https://www.themoviedb.org/tv/1396", Candidate{1396, "tv", "Breaking Bad", 2008, "/breaking-bad.jpg", ""}},
+		{"https://m.imdb.com/title/tt0137523/?ref_=x", Candidate{550, "movie", "Fight Club", 1999, "/fight-club.jpg", ""}},
+		{"https://www.imdb.com/title/tt0903747/", Candidate{1396, "tv", "Breaking Bad", 2008, "/breaking-bad.jpg", ""}},
+		{"https://letterboxd.com/film/fight-club/", Candidate{550, "movie", "Fight Club", 1999, "/fight-club.jpg", ""}},
 		// Diary path is stripped down to the film.
-		{"https://letterboxd.com/someuser/film/fight-club/2/", Candidate{550, "movie", "Fight Club", 1999, "/fight-club.jpg"}},
+		{"https://letterboxd.com/someuser/film/fight-club/2/", Candidate{550, "movie", "Fight Club", 1999, "/fight-club.jpg", ""}},
 		// Short link, followed through an allowed redirect.
-		{"https://boxd.it/29Kg", Candidate{550, "movie", "Fight Club", 1999, "/fight-club.jpg"}},
+		{"https://boxd.it/29Kg", Candidate{550, "movie", "Fight Club", 1999, "/fight-club.jpg", ""}},
 		// Page with only a TMDB link.
-		{"https://letterboxd.com/film/breaking-bad/", Candidate{1396, "tv", "Breaking Bad", 2008, "/breaking-bad.jpg"}},
+		{"https://letterboxd.com/film/breaking-bad/", Candidate{1396, "tv", "Breaking Bad", 2008, "/breaking-bad.jpg", ""}},
 	}
 	for _, c := range cases {
 		res, err := r.Resolve(context.Background(), Request{URL: c.url})

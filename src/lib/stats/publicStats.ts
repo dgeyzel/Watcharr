@@ -7,7 +7,12 @@ import { TIERS, type Tier } from "@/types";
 import type { Bar } from "./bars";
 
 export interface PublicStats {
-	totals: { titles: number; movies: number; shows: number };
+	totals: {
+		titles: number;
+		movies: number;
+		shows: number;
+		channels: number;
+	};
 	byStatus: { finished: number; watching: number; planned: number };
 	tiers: Record<Tier, number> & { unrated: number };
 	addedPerMonth: { month: string; count: number }[];

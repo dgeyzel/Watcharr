@@ -28,8 +28,8 @@ func (r *Router) AddRoutes() {
 
 	public.GET("/owner", noCache, r.GetOwner)
 	public.GET("/watched", noCache, r.ListWatched)
-	public.GET("/watched/:mediaType/:tmdbId", noCache, r.GetWatched)
-	public.GET("/content/:mediaType/:tmdbId", cacheFor(5*time.Minute), r.GetContent)
+	public.GET("/watched/:mediaType/:id", noCache, r.GetWatched)
+	public.GET("/content/:mediaType/:id", cacheFor(5*time.Minute), r.GetContent)
 	public.GET("/tags", noCache, r.ListTags)
 	public.GET("/tag/:id", noCache, r.GetTag)
 	public.GET("/tag/:id/watched", noCache, r.ListTagWatched)
@@ -82,12 +82,12 @@ func (r *Router) ListWatched(c *gin.Context) {
 }
 
 func (r *Router) GetWatched(c *gin.Context) {
-	v, err := r.service.GetWatched(c.Param("mediaType"), c.Param("tmdbId"))
+	v, err := r.service.GetWatched(c.Param("mediaType"), c.Param("id"))
 	respond(c, v, err)
 }
 
 func (r *Router) GetContent(c *gin.Context) {
-	v, err := r.service.GetContent(c.Param("mediaType"), c.Param("tmdbId"))
+	v, err := r.service.GetContent(c.Param("mediaType"), c.Param("id"))
 	respond(c, v, err)
 }
 

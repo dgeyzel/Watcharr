@@ -25,6 +25,8 @@ import (
 	"github.com/sbondCo/Watcharr/database"
 	"github.com/sbondCo/Watcharr/feature/setup/setupglob"
 	"github.com/sbondCo/Watcharr/internal/testutil/tmdbstub"
+	"github.com/sbondCo/Watcharr/internal/testutil/ytstub"
+	"github.com/sbondCo/Watcharr/util/safefetch"
 )
 
 // Credentials of the seeded admin, the e2e tests log in with these.
@@ -36,28 +38,31 @@ const (
 type seedItem struct {
 	ContentType string
 	TmdbID      int
-	Status      string
-	Rating      float64
-	Thoughts    string
-	Tagged      bool
+	// Set instead of TmdbID for YouTube channels.
+	YouTubeID string
+	Status    string
+	Rating    float64
+	Thoughts  string
+	Tagged    bool
 	// Hidden from visitors (a draft).
 	Hidden bool
 	// S-F tier ("" = untiered).
 	Tier string
 }
 
-// The fixture list. It covers movies and tv, every status and a tag.
+// The fixture list. It covers movies, tv and a YouTube channel, every status and a tag.
 // Later phases extend it (hidden items, tiers).
 var items = []seedItem{
-	{"movie", 550, "FINISHED", 9, "A seeded review of Fight Club.", true, false, "A"},
-	{"movie", 603, "FINISHED", 8, "A hidden draft review of The Matrix.", false, true, "B"},
-	{"movie", 680, "WATCHING", 0, "", false, false, ""},
-	{"movie", 13, "PLANNED", 0, "", false, false, ""},
-	{"movie", 27205, "HOLD", 7, "An on hold review.", true, false, "D"},
-	{"movie", 157336, "DROPPED", 3, "A dropped review.", false, false, ""},
-	{"tv", 1396, "FINISHED", 10, "A seeded review of Breaking Bad.", true, false, "S"},
-	{"tv", 1399, "WATCHING", 0, "", false, false, "C"},
-	{"tv", 66732, "PLANNED", 0, "", false, false, ""},
+	{"movie", 550, "", "FINISHED", 9, "A seeded review of Fight Club.", true, false, "A"},
+	{"movie", 603, "", "FINISHED", 8, "A hidden draft review of The Matrix.", false, true, "B"},
+	{"movie", 680, "", "WATCHING", 0, "", false, false, ""},
+	{"movie", 13, "", "PLANNED", 0, "", false, false, ""},
+	{"movie", 27205, "", "HOLD", 7, "An on hold review.", true, false, "D"},
+	{"movie", 157336, "", "DROPPED", 3, "A dropped review.", false, false, ""},
+	{"tv", 1396, "", "FINISHED", 10, "A seeded review of Breaking Bad.", true, false, "S"},
+	{"tv", 1399, "", "WATCHING", 0, "", false, false, "C"},
+	{"tv", 66732, "", "PLANNED", 0, "", false, false, ""},
+	{"youtube", 0, ytstub.ChannelID, "WATCHING", 0, "A seeded review of a channel.", false, false, "B"},
 }
 
 func main() {
@@ -90,6 +95,14 @@ func main() {
 	}
 	stub := httptest.NewServer(tmdbstub.Handler(dir))
 	defer stub.Close()
+	// And a stub YouTube, for the channel. The server started afterwards can't
+	// reach YouTube, so its page is made from what is saved here.
+	ytDir := os.Getenv("YOUTUBE_FIXTURES_DIR")
+	if ytDir == "" {
+		ytDir = ytstub.FixturesDir()
+	}
+	yt := safefetch.NewFakeSites(ytstub.Handler(ytDir))
+	defer yt.Close()
 	seedCfg := *cfg
 	seedCfg.TMDB_API_BASE = stub.URL
 	seedCfg.TMDB_IMAGE_BASE = stub.URL + "/t/p"
@@ -102,7 +115,7 @@ func main() {
 	}
 	gin.SetMode(gin.TestMode)
 	gin.DefaultWriter = io.Discard
-	engine := app.NewEngine(db, &seedCfg, app.Options{})
+	engine := app.NewEngine(db, &seedCfg, app.Options{FetchTransport: yt.Transport()})
 	c := client{engine: engine}
 
 	var auth struct {
@@ -129,6 +142,7 @@ func main() {
 		body := map[string]any{
 			"contentType": it.ContentType,
 			"tmdbId":      it.TmdbID,
+			"youtubeId":   it.YouTubeID,
 			"status":      it.Status,
 			"rating":      it.Rating,
 			"thoughts":    it.Thoughts,

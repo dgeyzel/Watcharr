@@ -306,10 +306,10 @@ func keysOf(t *testing.T, raw json.RawMessage) []string {
 // ratings, user ids, activity, hidden flag, settings) can slip in.
 func TestPublicResponseKeysAreExact(t *testing.T) {
 	f := newFixture(t)
-	watchedKeys := []string{"createdAt", "mediaType", "posterPath", "releaseDate", "review", "status", "tags", "tier", "title", "tmdbId", "updatedAt"}
+	watchedKeys := []string{"createdAt", "mediaType", "posterPath", "releaseDate", "review", "status", "tags", "tier", "title", "tmdbId", "updatedAt", "youtubeId"}
 	tagKeys := []string{"bgColor", "color", "id", "name"}
 	pageKeys := []string{"limit", "page", "results", "totalPages", "totalResults"}
-	contentKeys := []string{"backdropPath", "genres", "homepage", "mediaType", "overview", "posterPath", "providers", "providersFullListLink", "releaseDate", "releaseDateLast", "runtime", "seasons", "status", "title", "tmdbId", "videos"}
+	contentKeys := []string{"backdropPath", "channel", "genres", "homepage", "mediaType", "overview", "posterPath", "providers", "providersFullListLink", "releaseDate", "releaseDateLast", "runtime", "seasons", "status", "title", "tmdbId", "videos", "youtubeId"}
 
 	check := func(name string, raw json.RawMessage, want []string) {
 		if got := keysOf(t, raw); !slices.Equal(got, want) {

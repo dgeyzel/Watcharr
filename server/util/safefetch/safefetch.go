@@ -4,7 +4,7 @@
 //   - https only, default port only, no userinfo.
 //   - The host must be exactly an allowed domain or a real subdomain of it
 //     (util.HostMatchesDomain), checked again after every redirect.
-//   - At most 3 redirects, a 5s timeout and a 2MB body cap.
+//   - At most 3 redirects, a 5s timeout and a 2MB body cap (see WithLimits).
 package safefetch
 
 import (
@@ -44,7 +44,10 @@ type Fetcher struct {
 	client       *http.Client
 	allowed      []string
 	maxBodyBytes int64
+	cookies      []domainCookie
 }
+
+type domainCookie struct{ domain, cookie string }
 
 // New creates a Fetcher allowing only the given domains (and subdomains).
 // transport may be nil to use the default one (tests pass their own).
@@ -66,6 +69,19 @@ func New(allowed []string, transport http.RoundTripper) *Fetcher {
 			return nil
 		},
 	}
+	return f
+}
+
+// WithLimits overrides the default timeout and body cap.
+func (f *Fetcher) WithLimits(timeout time.Duration, maxBodyBytes int64) *Fetcher {
+	f.client.Timeout = timeout
+	f.maxBodyBytes = maxBodyBytes
+	return f
+}
+
+// WithCookie sends a fixed cookie ("name=value") with requests to domain.
+func (f *Fetcher) WithCookie(domain string, cookie string) *Fetcher {
+	f.cookies = append(f.cookies, domainCookie{domain, cookie})
 	return f
 }
 
@@ -99,6 +115,11 @@ func (f *Fetcher) Get(ctx context.Context, rawURL string) ([]byte, *url.URL, err
 	req.Header.Set("User-Agent", UserAgent)
 	req.Header.Set("Accept", "text/html,application/xhtml+xml")
 	req.Header.Set("Accept-Language", "en-US,en;q=0.9")
+	for _, c := range f.cookies {
+		if util.HostMatchesDomain(u.Hostname(), c.domain) {
+			req.Header.Add("Cookie", c.cookie)
+		}
+	}
 
 	res, err := f.client.Do(req)
 	if err != nil {
